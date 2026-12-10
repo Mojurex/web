@@ -135,7 +135,7 @@ export async function answersFor(attemptId: string): Promise<Record<string, Answ
 export type SaveResult = { ok: true } | { ok: false; error: string; ended?: boolean };
 
 export async function saveAnswer(questionId: string, response: AnswerResponse): Promise<SaveResult> {
-  if (JSON.stringify(response).length > 300_000) return { ok: false, error: "Хариулт хэт урт байна." };
+  if (JSON.stringify(response).length > 500_000) return { ok: false, error: "Хариулт хэт урт байна." };
   const cookie = await readAttemptCookie();
   if (!cookie) return { ok: false, error: "Шалгалтын холболт тасарсан. Хуудсаа дахин ачаална уу.", ended: true };
   // Хамгийн олон дуудагддаг хүсэлт тул бүх шалгалтыг нэг query-д: зөв сурагч, одоогийн

@@ -1,4 +1,4 @@
-import type { ExamVariant, GradeContent, Variant } from "@/content/types";
+import { subjectNames, type ExamVariant, type GradeContent, type Variant } from "@/content/types";
 import { randomInt } from "node:crypto";
 
 // 0/O, 1/I зэрэг андуурагддаг тэмдэгтгүй.
@@ -74,8 +74,9 @@ export function examRow(g: GradeContent, variant: Variant) {
     grade: g.grade,
     variant,
     term,
+    subject: g.subject ?? "programming",
     classes: g.classes ?? [],
-    title: `Программчлал · ${g.roman} анги${term > 1 ? ` · ХӨ-${term}` : ""} · Хувилбар ${variant === "A" ? "А" : "Б"}`,
+    title: `${subjectNames[g.subject ?? "programming"]} · ${g.roman} анги${term > 1 ? ` · ХӨ-${term}` : ""} · Хувилбар ${variant === "A" ? "А" : "Б"}`,
     topic: g.topic,
     section_a_minutes: g.sectionAMinutes,
     section_b_minutes: g.sectionBMinutes,

@@ -4,7 +4,7 @@ export default function Home() {
   return (
     <main className="mx-auto grid min-h-dvh max-w-5xl items-center gap-10 px-4 py-10 md:grid-cols-[1.1fr_1fr] md:px-8">
       <section>
-        <p className="mb-3 font-semibold text-indigo">Программчлал</p>
+        <p className="mb-3 font-semibold text-indigo">Хөндлөнгийн шалгалт</p>
         <h1 className="text-4xl leading-tight font-bold md:text-5xl">Хөндлөнгийн шалгалт</h1>
         <p className="mt-4 max-w-md text-lg text-muted">
           Шалгалт хоёр хэсэгтэй. Онолын хэсэг 20 минут, практик хэсэг 40 минут үргэлжилнэ. Хариулт тань автоматаар

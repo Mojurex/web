@@ -1,5 +1,6 @@
 "use client";
 
+import { DrawingPad } from "@/components/DrawingPad";
 import { Markdown } from "@/components/Markdown";
 import type { AnswerResponse, PublicQuestion, Section } from "@/lib/types";
 import { workspaceOwner } from "@/lib/types";
@@ -35,7 +36,7 @@ function isAnswered(q: PublicQuestion, r: AnswerResponse | undefined): boolean {
   if (!r) return false;
   if (q.type === "mcq") return !!r.choice;
   if (q.type === "open") {
-    return !!r.text?.trim() || !!r.flowchart?.length || Object.values(r.blanks ?? {}).some((v) => v.trim());
+    return !!r.text?.trim() || !!r.flowchart?.length || !!r.drawing?.length || Object.values(r.blanks ?? {}).some((v) => v.trim());
   }
   const changed = r.files && Object.entries(r.files).some(([f, v]) => v !== (q.payload.files[f] ?? ""));
   return !!changed || !!r.flowchart?.length || !!r.notes?.trim();
@@ -142,6 +143,22 @@ function OpenAnswer({
     return (
       <div className="mt-5">
         <FlowchartEditor nodes={value.flowchart ?? []} onChange={(flowchart) => onChange({ ...value, flowchart })} />
+      </div>
+    );
+  }
+  if (input === "drawing") {
+    return (
+      <div className="mt-5 flex flex-col gap-3">
+        <DrawingPad value={value.drawing ?? []} onChange={(drawing) => onChange({ ...value, drawing })} />
+        <label className="flex flex-col gap-1">
+          <span className="text-sm font-semibold">Бичгээр хариулах хэсэг</span>
+          <textarea
+            className="field min-h-32"
+            value={value.text ?? ""}
+            onChange={(e) => onChange({ ...value, text: e.target.value })}
+            placeholder="Даалгаварт бичих хэсэг байвал энд бичнэ (жишээ нь а), в) хэсэг, тайлбар, алхмууд)."
+          />
+        </label>
       </div>
     );
   }

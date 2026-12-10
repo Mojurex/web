@@ -82,6 +82,8 @@ alter table attempts add column if not exists ended_by_focus boolean not null de
 alter table exams add column if not exists term int not null default 1;
 -- Шалгалт өгөх бүлгүүд (жишээ нь ["4-1"]). Хоосон бол тухайн ангийн бүх бүлэг.
 alter table exams add column if not exists classes jsonb not null default '[]';
+-- Хичээл: programming (Программчлал) эсвэл design (График дизайн).
+alter table exams add column if not exists subject text not null default 'programming';
 -- Сурагчийн анги, бүлэг (жишээ нь «6-2»). Хуучин оролдлогод хоосон.
 alter table attempts add column if not exists class_name text not null default '';
 

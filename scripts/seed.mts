@@ -4,6 +4,7 @@
 //   npm run db:seed -- --replace 4        — 4-р ангийн асуултуудыг агуулгаас шинэчилнэ
 //   npm run db:seed -- --replace 4 B      — зөвхөн Б хэсгийг (А-ийн хариултуудыг хөндөхгүй)
 //   npm run db:seed -- --replace 4 --term 2 — ХӨ-2-ын 4-р ангийн шалгалтыг шинэчилнэ (анхдагч ХӨ-1)
+//   npm run db:seed -- --replace 9 --term 2 --subject design — График дизайны шалгалт
 import postgres from "postgres";
 import { allGrades } from "@/content";
 import type { Variant } from "@/content/types";
@@ -35,7 +36,9 @@ if (r >= 0) {
   const only = ["A", "B"].includes(args[r + 2]) ? (args[r + 2] as "A" | "B") : null;
   const ti = args.indexOf("--term");
   const term = ti >= 0 ? Number(args[ti + 1]) : 1;
-  const g = allGrades.find((x) => x.grade === grade && (x.term ?? 1) === term);
+  const si = args.indexOf("--subject");
+  const subject = si >= 0 ? args[si + 1] : "programming";
+  const g = allGrades.find((x) => x.grade === grade && (x.term ?? 1) === term && (x.subject ?? "programming") === subject);
   if (!g) {
     const list = allGrades.filter((x) => (x.term ?? 1) === term).map((x) => x.grade);
     console.error(`Хэрэглээ: --replace анги [--term ${term}] (${list.join(", ")})`);
@@ -49,7 +52,7 @@ if (r >= 0) {
         const row = examRow(g, variant);
         const [exam] = await tx`
           update exams set ${tx({ ...row, notes: tx.json(row.notes), units: tx.json(row.units), classes: tx.json(row.classes) })}
-          where grade = ${grade} and variant = ${variant} and term = ${term} returning id, access_code`;
+          where grade = ${grade} and variant = ${variant} and term = ${term} and subject = ${subject} returning id, access_code`;
         if (!exam) return;
         const rows = questionRows(g.variants[variant]).filter((q) => !only || q.section === only);
         const existing = await tx<{ id: string; section: string; number: string; items: number; answers: number }[]>`
@@ -96,8 +99,10 @@ if (r >= 0) {
 
 for (const g of allGrades) {
   const term = g.term ?? 1;
+  const subject = g.subject ?? "programming";
+  const label = `${subject === "design" ? "График дизайн " : ""}${g.grade}-р анги${term > 1 ? ` ХӨ-${term}` : ""}`;
   for (const variant of ["A", "B"] as Variant[]) {
-    const [existing] = await sql`select id from exams where grade = ${g.grade} and variant = ${variant} and term = ${term}`;
+    const [existing] = await sql`select id from exams where grade = ${g.grade} and variant = ${variant} and term = ${term} and subject = ${subject}`;
     if (existing) continue;
     await sql.begin(async (tx) => {
       const row = examRow(g, variant);
@@ -120,7 +125,7 @@ for (const g of allGrades) {
             rubric: tx.json(q.rubric as never),
           })}`;
       }
-      console.log(`+ ${g.grade}-р анги${term > 1 ? ` ХӨ-${term}` : ""} ${variant}: код ${exam.access_code}`);
+      console.log(`+ ${label} ${variant}: код ${exam.access_code}`);
     });
   }
 }

@@ -11,6 +11,7 @@ const inputOptions: [string, string][] = [
   ["text", "Бичвэр"],
   ["none", "Зөвхөн нүд ({{…}})"],
   ["flowchart", "Блок схем"],
+  ["drawing", "Зурах самбар + бичвэр"],
   ["python", "Python код"],
   ["html", "HTML код"],
   ["css", "CSS код"],
@@ -29,7 +30,7 @@ function inputToString(i: ResponseInput | undefined): string {
   return typeof i === "object" ? i.code : (i ?? "text");
 }
 function stringToInput(s: string): ResponseInput {
-  return ["text", "none", "flowchart"].includes(s) ? (s as ResponseInput) : { code: s as "python" };
+  return ["text", "none", "flowchart", "drawing"].includes(s) ? (s as ResponseInput) : { code: s as "python" };
 }
 
 const Label = ({ children }: { children: React.ReactNode }) => <span className="text-sm font-semibold">{children}</span>;

@@ -9,6 +9,7 @@ export type Exam = {
   variant: "A" | "B";
   /** Хөндлөнгийн шалгалтын дугаар (1 = ХӨ-1, 2 = ХӨ-2). */
   term: number;
+  subject: "programming" | "design";
   /** Шалгалт өгөх бүлгүүд. Хоосон бол тухайн ангийн бүх бүлэг. */
   classes: string[];
   title: string;
@@ -63,12 +64,16 @@ export type Question = PublicQuestion & {
 export type FlowShape = "oval" | "io" | "process" | "decision";
 export type FlowNode = { id: string; shape: FlowShape; text: string };
 
+/** Зурах самбарын нэг зураас. t байхгүй бол чөлөөт зураас; p нь [x, y, x, y, …]. */
+export type DrawStroke = { t?: "line" | "rect" | "ellipse" | "text"; c: string; w: number; p: number[]; s?: string };
+
 export type AnswerResponse = {
   choice?: string;
   blanks?: Record<string, string>;
   text?: string;
   files?: Record<string, string>;
   flowchart?: FlowNode[];
+  drawing?: DrawStroke[];
   notes?: string;
   typing?: TypingResponse;
 };

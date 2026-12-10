@@ -6,8 +6,8 @@ const golos = Golos_Text({ variable: "--font-golos", subsets: ["latin", "cyrilli
 const mono = JetBrains_Mono({ variable: "--font-mono-src", subsets: ["latin", "cyrillic"] });
 
 export const metadata: Metadata = {
-  title: "Программчлалын шалгалт",
-  description: "Программчлалын хичээлийн хөндлөнгийн шалгалт",
+  title: "Хөндлөнгийн шалгалт",
+  description: "Программчлал, график дизайны хөндлөнгийн шалгалт",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

@@ -1,14 +1,21 @@
 import { examList } from "@/lib/admin";
 import { LiveRefresh } from "@/components/LiveRefresh";
+import { subjectNames } from "@/content/types";
 import Link from "next/link";
 import { OpenToggle } from "./OpenToggle";
 
 export default async function AdminHome() {
   const exams = await examList();
   // Шинэ улирал эхэнд: ХӨ-2, дараа нь ХӨ-1. Улирал бүрт анги бүр нэг мөр.
-  const groups = [...new Set(exams.map((e) => `${e.term}:${e.grade}`))].map((k) => {
-    const [term, grade] = k.split(":").map(Number);
-    return { term, grade, variants: exams.filter((e) => e.term === term && e.grade === grade) };
+  const groups = [...new Set(exams.map((e) => `${e.term}:${e.subject}:${e.grade}`))].map((k) => {
+    const [t, subject, g] = k.split(":");
+    const [term, grade] = [Number(t), Number(g)];
+    return {
+      term,
+      subject: subject as keyof typeof subjectNames,
+      grade,
+      variants: exams.filter((e) => e.term === term && e.subject === subject && e.grade === grade),
+    };
   });
   return (
     <main>
@@ -20,13 +27,14 @@ export default async function AdminHome() {
         <LiveRefresh topic="exams" />
       </div>
       <div className="mt-6 flex flex-col gap-4">
-        {groups.map(({ term, grade, variants }, i) => {
-          const heading = i === 0 || groups[i - 1].term !== term;
+        {groups.map(({ term, subject, grade, variants }, i) => {
+          const heading = i === 0 || groups[i - 1].term !== term || groups[i - 1].subject !== subject;
           return (
-            <div key={`${term}:${grade}`} className="flex flex-col gap-4">
+            <div key={`${term}:${subject}:${grade}`} className="flex flex-col gap-4">
             {heading && (
               <h2 className={`text-xl font-bold ${i > 0 ? "mt-4" : ""}`}>
                 ХӨ-{term} · {term === 1 ? "1-р улирал" : `${term}-р улирал`}
+                {subject !== "programming" && ` · ${subjectNames[subject]}`}
               </h2>
             )}
             <section className="grid gap-4 rounded-2xl border border-line bg-surface p-5 md:grid-cols-[10rem_1fr]">

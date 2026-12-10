@@ -1,6 +1,7 @@
 "use client";
 
 import { Markdown } from "@/components/Markdown";
+import { DrawingView } from "@/components/DrawingPad";
 import { FlowDiagram } from "@/components/Flow";
 import { matches } from "@/lib/grading";
 import type { AnswerResponse, FocusEvent, TaskPayload, TaskRubricItem } from "@/lib/types";
@@ -205,10 +206,11 @@ function StudentAnswer({ q, response, sharedFrom }: { q: GradeQuestion; response
   return (
     <div className="flex flex-col gap-3">
       {input === "flowchart" && <FlowDiagram nodes={response.flowchart ?? []} vertical />}
+      {input === "drawing" && <DrawingView strokes={response.drawing ?? []} />}
       {typeof input === "object" && input !== null && (
         <CodeEditor value={response.text ?? ""} lang={(input as { code: "python" }).code} readOnly minHeight="4rem" />
       )}
-      {input === "text" || input === undefined ? (
+      {input === "text" || input === undefined || input === "drawing" ? (
         response.text?.trim() ? (
           <p className="rounded-lg border border-line bg-paper p-3 whitespace-pre-wrap">{response.text}</p>
         ) : (

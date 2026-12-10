@@ -21,6 +21,7 @@ export type ResponseInput =
   | "text"
   | "none"
   | "flowchart"
+  | "drawing"
   | { code: "python" | "html" | "css" | "jsx" };
 
 export type McqQuestion = {
@@ -86,8 +87,14 @@ export type ExamVariant = {
   units: Unit[];
 };
 
+export type Subject = "programming" | "design";
+
+export const subjectNames: Record<Subject, string> = { programming: "Программчлал", design: "График дизайн" };
+
 export type GradeContent = {
   grade: number;
+  /** Хичээл. Анхдагч programming. */
+  subject?: Subject;
   /** Хөндлөнгийн шалгалтын дугаар. Анхдагч 1 (А 40 + Б 60 оноо); 2 бол зөвхөн А хэсэг, 30 оноо. */
   term?: number;
   /** Шалгалт өгөх бүлгүүд. Заагаагүй бол тухайн ангийн бүх бүлэг. */
