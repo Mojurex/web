@@ -1,5 +1,6 @@
 import "server-only";
 import { autoScore } from "./grading";
+import { classesFor } from "./classes";
 import { sql } from "./db";
 import { issueAttemptCookie, readAttemptCookie } from "./session";
 import type { AnswerResponse, Attempt, Exam, FocusEvent, FocusKind, PublicQuestion, Question, Section } from "./types";
@@ -27,16 +28,24 @@ export async function fullQuestions(examId: string): Promise<Question[]> {
 export type JoinResult = { ok: true } | { ok: false; error: string };
 
 /**
- * Сурагчийг шалгалт дотор нэрээр нь танина (сурагчийн код асуухгүй). student_code баганад
- * жижиг үсэг, нэг зайтай болгосон нэрийг хадгална: «Бат  Сараа» ба «бат сараа» нэг сурагч.
+ * Сурагчийг шалгалт дотор бүлэг, нэрээр нь танина (сурагчийн код асуухгүй). student_code баганад
+ * жижиг үсэг, нэг зайтай болгосон «бүлэг нэр»-ийг хадгална: «6-2 Бат  Сараа» ба «6-2 бат сараа» нэг сурагч.
  */
-export const studentKey = (name: string) => name.trim().replace(/\s+/g, " ").toLowerCase();
+export const studentKey = (name: string, className = "") =>
+  `${className} ${name}`.trim().replace(/\s+/g, " ").toLowerCase();
 
-export async function joinExam(code: string, name: string): Promise<JoinResult> {
-  const studentCode = studentKey(name);
+/** Сурагч өөрөө код оруулсан хуучин оролдлого эсэх (шинэд код нь нэрээс үүсдэг). */
+export const hasOwnCode = (a: Pick<Attempt, "student_code" | "student_name" | "class_name">) =>
+  a.student_code !== studentKey(a.student_name, a.class_name) && a.student_code !== studentKey(a.student_name);
+
+export async function joinExam(code: string, name: string, className: string): Promise<JoinResult> {
+  const studentCode = studentKey(name, className);
   const [exam] = await sql<Exam[]>`select * from exams where access_code = ${code.trim().toUpperCase()}`;
   if (!exam) return { ok: false, error: "Ийм кодтой шалгалт олдсонгүй. Кодоо шалгаад дахин оруулна уу." };
   if (!exam.is_open) return { ok: false, error: "Энэ шалгалт одоогоор хаалттай байна. Багш нээхийг хүлээнэ үү." };
+  if (!classesFor(exam.grade).includes(className)) {
+    return { ok: false, error: `Энэ бол ${exam.grade}-р ангийн шалгалт. Анги, бүлгээ зөв сонгоно уу.` };
+  }
 
   const cookie = await readAttemptCookie();
   const [existing] = await sql<Attempt[]>`
@@ -66,8 +75,8 @@ export async function joinExam(code: string, name: string): Promise<JoinResult> 
   }
 
   const [attempt] = await sql<Attempt[]>`
-    insert into attempts (exam_id, student_name, student_code, a_deadline)
-    values (${exam.id}, ${name}, ${studentCode}, now() + make_interval(mins => ${exam.section_a_minutes}))
+    insert into attempts (exam_id, student_name, student_code, class_name, a_deadline)
+    values (${exam.id}, ${name}, ${studentCode}, ${className}, now() + make_interval(mins => ${exam.section_a_minutes}))
     returning *`;
   const tokenHash = await issueAttemptCookie(attempt.id);
   await sql`update attempts set token_hash = ${tokenHash} where id = ${attempt.id}`;

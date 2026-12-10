@@ -78,6 +78,8 @@ alter table exams add column if not exists focus_limit int not null default 3;
 alter table attempts add column if not exists focus_count int not null default 0;
 alter table attempts add column if not exists focus_log jsonb not null default '[]';
 alter table attempts add column if not exists ended_by_focus boolean not null default false;
+-- Сурагчийн анги, бүлэг (жишээ нь «6-2»). Хуучин оролдлогод хоосон.
+alter table attempts add column if not exists class_name text not null default '';
 
 alter table teachers enable row level security;
 alter table exams enable row level security;

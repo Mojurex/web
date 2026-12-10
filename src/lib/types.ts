@@ -74,6 +74,8 @@ export type Attempt = {
   exam_id: string;
   student_name: string;
   student_code: string;
+  /** Анги, бүлэг, жишээ нь «6-2». Хуучин оролдлогод хоосон. */
+  class_name: string;
   token_hash: string | null;
   section: Section | "done";
   a_started_at: Date;

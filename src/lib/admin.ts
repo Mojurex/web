@@ -38,7 +38,7 @@ export type AttemptWithScore = Attempt & { score: AttemptScore };
 
 export async function examAttempts(examId: string, questions: Question[]): Promise<AttemptWithScore[]> {
   const attempts = await sql<Attempt[]>`
-    select * from attempts where exam_id = ${examId} order by student_name, created_at`;
+    select * from attempts where exam_id = ${examId} order by class_name, student_name, created_at`;
   const answers = await sql<Pick<AnswerRow, "attempt_id" | "question_id" | "item_scores">[]>`
     select ans.attempt_id, ans.question_id, ans.item_scores
     from answers ans join attempts a on a.id = ans.attempt_id

@@ -1,6 +1,6 @@
 import { attemptAnswers, padScores } from "@/lib/admin";
 import { sql } from "@/lib/db";
-import { fullQuestions, getExam, studentKey } from "@/lib/exam";
+import { fullQuestions, getExam, hasOwnCode } from "@/lib/exam";
 import { scoreAttempt } from "@/lib/scoring";
 import type { Attempt } from "@/lib/types";
 import { isOnlineTask, workspaceOwner } from "@/lib/types";
@@ -39,7 +39,8 @@ export default async function AttemptPage({ params }: { params: Promise<{ id: st
           <div>
             <h1 className="text-3xl font-bold">{attempt.student_name}</h1>
             <p className="text-muted">
-              {attempt.student_code !== studentKey(attempt.student_name) && `Сурагчийн код ${attempt.student_code} · `}
+              {attempt.class_name && `${attempt.class_name} бүлэг · `}
+              {hasOwnCode(attempt) && `Сурагчийн код ${attempt.student_code} · `}
               {attempt.section === "done" ? "Шалгалт дууссан" : `${attempt.section === "A" ? "А" : "Б"} хэсгийг өгч байна`}
             </p>
           </div>

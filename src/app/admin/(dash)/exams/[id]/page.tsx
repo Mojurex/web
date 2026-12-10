@@ -1,6 +1,6 @@
 import type { Unit } from "@/content/types";
 import { examAttempts, itemScoresByAttempt } from "@/lib/admin";
-import { fullQuestions, getExam, studentKey } from "@/lib/exam";
+import { fullQuestions, getExam, hasOwnCode } from "@/lib/exam";
 import { unitAverages } from "@/lib/scoring";
 import { isOnlineTask, workspaceOwner, type Question } from "@/lib/types";
 import Link from "next/link";
@@ -33,10 +33,10 @@ export default async function ExamPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ tab?: string }>;
+  searchParams: Promise<{ tab?: string; class?: string }>;
 }) {
   const { id } = await params;
-  const { tab = "students" } = await searchParams;
+  const { tab = "students", class: cls } = await searchParams;
   const exam = await getExam(id);
   if (!exam) notFound();
   const questions = await fullQuestions(id);
@@ -76,7 +76,7 @@ export default async function ExamPage({
       </nav>
 
       <div className="mt-6">
-        {tab === "students" && <Students examId={id} questions={questions} />}
+        {tab === "students" && <Students examId={id} questions={questions} cls={cls} />}
         {tab === "questions" && <Questions examId={id} questions={questions} />}
         {tab === "results" && <Results examId={id} questions={questions} units={exam.units} />}
         {tab === "settings" && (
@@ -90,8 +90,10 @@ export default async function ExamPage({
   );
 }
 
-async function Students({ examId, questions }: { examId: string; questions: Question[] }) {
-  const attempts = await examAttempts(examId, questions);
+async function Students({ examId, questions, cls }: { examId: string; questions: Question[]; cls?: string }) {
+  const all = await examAttempts(examId, questions);
+  const groups = [...new Set(all.map((a) => a.class_name))].sort((a, b) => a.localeCompare(b, "mn", { numeric: true }));
+  const attempts = cls === undefined ? all : all.filter((a) => a.class_name === cls);
   if (attempts.length === 0) {
     return (
       <div className="flex flex-col gap-3">
@@ -112,10 +114,33 @@ async function Students({ examId, questions }: { examId: string; questions: Ques
       {missedB > 0 && <OpenSectionB examId={examId} count={missedB} />}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <LiveRefresh topic={`exam:${examId}`} />
-        <a href={`/admin/exams/${examId}/export`} className="btn btn-ghost text-sm">
+        <a
+          href={`/admin/exams/${examId}/export${cls === undefined ? "" : `?class=${encodeURIComponent(cls)}`}`}
+          className="btn btn-ghost text-sm"
+        >
           Excel-д татах (CSV)
         </a>
       </div>
+      {groups.length > 1 && (
+        <nav className="flex flex-wrap gap-2" aria-label="Бүлгээр шүүх">
+          {[undefined, ...groups].map((g) => {
+            const n = g === undefined ? all.length : all.filter((a) => a.class_name === g).length;
+            const href = g === undefined ? `/admin/exams/${examId}` : `/admin/exams/${examId}?class=${encodeURIComponent(g)}`;
+            return (
+              <Link
+                key={g ?? "*"}
+                href={href}
+                aria-current={cls === g ? "page" : undefined}
+                className={`rounded-full border px-3 py-1 text-sm font-semibold ${
+                  cls === g ? "border-indigo bg-indigo text-white" : "border-line bg-surface text-ink hover:bg-tint"
+                }`}
+              >
+                {g === undefined ? "Бүгд" : g || "Бүлэггүй"} <span className="font-normal opacity-75">{n}</span>
+              </Link>
+            );
+          })}
+        </nav>
+      )}
       <div className="overflow-x-auto rounded-xl border border-line bg-surface">
         <table className="w-full min-w-[48rem] text-left">
           <thead className="border-b border-line bg-paper text-sm text-muted">
@@ -137,9 +162,8 @@ async function Students({ examId, questions }: { examId: string; questions: Ques
                   <Link href={`/admin/attempts/${a.id}`} className="font-semibold text-indigo hover:underline">
                     {a.student_name}
                   </Link>
-                  {a.student_code !== studentKey(a.student_name) && (
-                    <div className="text-sm text-muted">{a.student_code}</div>
-                  )}
+                  {a.class_name && <span className="ml-2 rounded bg-tint px-1.5 py-0.5 text-xs font-semibold text-indigo">{a.class_name}</span>}
+                  {hasOwnCode(a) && <div className="text-sm text-muted">{a.student_code}</div>}
                 </td>
                 <td className="px-4 py-3 text-sm">
                   {a.section === "done" ? (
