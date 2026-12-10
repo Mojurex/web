@@ -26,7 +26,14 @@ export async function fullQuestions(examId: string): Promise<Question[]> {
 
 export type JoinResult = { ok: true } | { ok: false; error: string };
 
-export async function joinExam(code: string, name: string, studentCode: string): Promise<JoinResult> {
+/**
+ * Сурагчийг шалгалт дотор нэрээр нь танина (сурагчийн код асуухгүй). student_code баганад
+ * жижиг үсэг, нэг зайтай болгосон нэрийг хадгална: «Бат  Сараа» ба «бат сараа» нэг сурагч.
+ */
+export const studentKey = (name: string) => name.trim().replace(/\s+/g, " ").toLowerCase();
+
+export async function joinExam(code: string, name: string): Promise<JoinResult> {
+  const studentCode = studentKey(name);
   const [exam] = await sql<Exam[]>`select * from exams where access_code = ${code.trim().toUpperCase()}`;
   if (!exam) return { ok: false, error: "Ийм кодтой шалгалт олдсонгүй. Кодоо шалгаад дахин оруулна уу." };
   if (!exam.is_open) return { ok: false, error: "Энэ шалгалт одоогоор хаалттай байна. Багш нээхийг хүлээнэ үү." };
@@ -36,13 +43,20 @@ export async function joinExam(code: string, name: string, studentCode: string):
     select * from attempts where exam_id = ${exam.id} and student_code = ${studentCode}`;
 
   if (existing) {
-    if (existing.section === "done") return { ok: false, error: "Та энэ шалгалтыг аль хэдийн өгсөн байна." };
+    if (existing.section === "done") {
+      return {
+        ok: false,
+        error: "Энэ нэрээр шалгалт аль хэдийн өгсөн байна. Ангид ижил нэртэй сурагч байвал овгоо бүтэн бичнэ үү.",
+      };
+    }
     const sameBrowser = cookie?.attemptId === existing.id && cookie.tokenHash === existing.token_hash;
     if (sameBrowser) return { ok: true };
     if (existing.token_hash !== null) {
       return {
         ok: false,
-        error: "Энэ сурагчийн кодоор шалгалт өөр төхөөрөмж дээр эхэлсэн байна. Үргэлжлүүлэх бол багшдаа хандана уу.",
+        error:
+          "Энэ нэрээр шалгалт өөр төхөөрөмж дээр эхэлсэн байна. Ижил нэртэй сурагч байвал овгоо бүтэн бичнэ үү, " +
+          "эсвэл үргэлжлүүлэх бол багшдаа хандана уу.",
       };
     }
     // Багш дахин нэвтрэхийг зөвшөөрсөн: энэ браузерт шилжүүлнэ.

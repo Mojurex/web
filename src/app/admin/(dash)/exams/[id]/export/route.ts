@@ -1,6 +1,6 @@
 import { examAttempts, requireTeacher } from "@/lib/admin";
 import { sql } from "@/lib/db";
-import { fullQuestions, getExam } from "@/lib/exam";
+import { fullQuestions, getExam, studentKey } from "@/lib/exam";
 import { itemCount, summarize } from "@/lib/grading";
 
 export const dynamic = "force-dynamic";
@@ -32,7 +32,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
       return graded ? score : score ? `${score}?` : "";
     });
     lines.push(
-      [a.student_name, a.student_code, variant, ...perQuestion, a.score.A.score, a.score.B.score, a.score.total, a.score.pending, a.note]
+      [a.student_name, a.student_code === studentKey(a.student_name) ? "" : a.student_code, variant, ...perQuestion, a.score.A.score, a.score.B.score, a.score.total, a.score.pending, a.note]
         .map(cell)
         .join(","),
     );

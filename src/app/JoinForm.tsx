@@ -24,11 +24,7 @@ export function JoinForm() {
       <label className="flex flex-col gap-1">
         <span className="font-semibold">Овог, нэр</span>
         <input name="name" required defaultValue={state.values?.name} className="field" placeholder="Бат Сараа" autoComplete="name" />
-      </label>
-      <label className="flex flex-col gap-1">
-        <span className="font-semibold">Сурагчийн код</span>
-        <input name="studentCode" required defaultValue={state.values?.studentCode} className="field" autoComplete="off" />
-        <span className="text-sm text-muted">Багшаас өгсөн дугаар. Нэг кодоор нэг л удаа өгнө.</span>
+        <span className="text-sm text-muted">Овог, нэрээ бүтэн бичнэ. Нэг нэрээр нэг л удаа өгнө.</span>
       </label>
       {state.error && (
         <p role="alert" className="rounded-lg bg-bad-tint px-3 py-2 text-bad">

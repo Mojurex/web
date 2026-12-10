@@ -1,6 +1,6 @@
 import type { Unit } from "@/content/types";
 import { examAttempts, itemScoresByAttempt } from "@/lib/admin";
-import { fullQuestions, getExam } from "@/lib/exam";
+import { fullQuestions, getExam, studentKey } from "@/lib/exam";
 import { unitAverages } from "@/lib/scoring";
 import { isOnlineTask, workspaceOwner, type Question } from "@/lib/types";
 import Link from "next/link";
@@ -137,7 +137,9 @@ async function Students({ examId, questions }: { examId: string; questions: Ques
                   <Link href={`/admin/attempts/${a.id}`} className="font-semibold text-indigo hover:underline">
                     {a.student_name}
                   </Link>
-                  <div className="text-sm text-muted">{a.student_code}</div>
+                  {a.student_code !== studentKey(a.student_name) && (
+                    <div className="text-sm text-muted">{a.student_code}</div>
+                  )}
                 </td>
                 <td className="px-4 py-3 text-sm">
                   {a.section === "done" ? (
