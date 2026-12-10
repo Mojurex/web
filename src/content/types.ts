@@ -88,6 +88,10 @@ export type ExamVariant = {
 
 export type GradeContent = {
   grade: number;
+  /** Хөндлөнгийн шалгалтын дугаар. Анхдагч 1 (А 40 + Б 60 оноо); 2 бол зөвхөн А хэсэг, 30 оноо. */
+  term?: number;
+  /** Шалгалт өгөх бүлгүүд. Заагаагүй бол тухайн ангийн бүх бүлэг. */
+  classes?: string[];
   roman: string;
   topic: string;
   sectionAMinutes: number;

@@ -7,6 +7,10 @@ export type Exam = {
   id: string;
   grade: number;
   variant: "A" | "B";
+  /** Хөндлөнгийн шалгалтын дугаар (1 = ХӨ-1, 2 = ХӨ-2). */
+  term: number;
+  /** Шалгалт өгөх бүлгүүд. Хоосон бол тухайн ангийн бүх бүлэг. */
+  classes: string[];
   title: string;
   topic: string;
   access_code: string;

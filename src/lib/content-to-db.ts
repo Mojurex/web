@@ -69,10 +69,13 @@ export function questionRows(v: ExamVariant): QuestionRow[] {
 }
 
 export function examRow(g: GradeContent, variant: Variant) {
+  const term = g.term ?? 1;
   return {
     grade: g.grade,
     variant,
-    title: `Программчлал · ${g.roman} анги · Хувилбар ${variant === "A" ? "А" : "Б"}`,
+    term,
+    classes: g.classes ?? [],
+    title: `Программчлал · ${g.roman} анги${term > 1 ? ` · ХӨ-${term}` : ""} · Хувилбар ${variant === "A" ? "А" : "Б"}`,
     topic: g.topic,
     section_a_minutes: g.sectionAMinutes,
     section_b_minutes: g.sectionBMinutes,

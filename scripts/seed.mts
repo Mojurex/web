@@ -3,8 +3,9 @@
 //   npm run db:seed -- --teacher имэйл "Нэр" нууцүг   — багш нэмнэ
 //   npm run db:seed -- --replace 4        — 4-р ангийн асуултуудыг агуулгаас шинэчилнэ
 //   npm run db:seed -- --replace 4 B      — зөвхөн Б хэсгийг (А-ийн хариултуудыг хөндөхгүй)
+//   npm run db:seed -- --replace 4 --term 2 — ХӨ-2-ын 4-р ангийн шалгалтыг шинэчилнэ (анхдагч ХӨ-1)
 import postgres from "postgres";
-import { grades } from "@/content";
+import { allGrades } from "@/content";
 import type { Variant } from "@/content/types";
 import { examRow, newAccessCode, questionRows } from "@/lib/content-to-db";
 import { hashPassword } from "@/lib/password";
@@ -32,9 +33,12 @@ const r = args.indexOf("--replace");
 if (r >= 0) {
   const grade = Number(args[r + 1]);
   const only = ["A", "B"].includes(args[r + 2]) ? (args[r + 2] as "A" | "B") : null;
-  const g = grades.find((x) => x.grade === grade);
+  const ti = args.indexOf("--term");
+  const term = ti >= 0 ? Number(args[ti + 1]) : 1;
+  const g = allGrades.find((x) => x.grade === grade && (x.term ?? 1) === term);
   if (!g) {
-    console.error(`Хэрэглээ: --replace анги (${grades.map((x) => x.grade).join(", ")})`);
+    const list = allGrades.filter((x) => (x.term ?? 1) === term).map((x) => x.grade);
+    console.error(`Хэрэглээ: --replace анги [--term ${term}] (${list.join(", ")})`);
     process.exit(1);
   }
   // Ижил дугаартай асуултыг байранд нь шинэчилнэ (id хэвээр тул сурагчийн хариулт холбоотой
@@ -44,8 +48,8 @@ if (r >= 0) {
       await sql.begin(async (tx) => {
         const row = examRow(g, variant);
         const [exam] = await tx`
-          update exams set ${tx({ ...row, notes: tx.json(row.notes), units: tx.json(row.units) })}
-          where grade = ${grade} and variant = ${variant} returning id, access_code`;
+          update exams set ${tx({ ...row, notes: tx.json(row.notes), units: tx.json(row.units), classes: tx.json(row.classes) })}
+          where grade = ${grade} and variant = ${variant} and term = ${term} returning id, access_code`;
         if (!exam) return;
         const rows = questionRows(g.variants[variant]).filter((q) => !only || q.section === only);
         const existing = await tx<{ id: string; section: string; number: string; items: number; answers: number }[]>`
@@ -79,25 +83,32 @@ if (r >= 0) {
         }
         const kept = existing.filter((e) => e.answers > 0).length;
         console.log(
-          `↻ ${grade}-р анги ${variant}: ${only ? `${only} хэсгийг` : "асуултуудыг"} шинэчлэв (код ${exam.access_code}` +
+          `↻ ${grade}-р анги${term > 1 ? ` ХӨ-${term}` : ""} ${variant}: ${only ? `${only} хэсгийг` : "асуултуудыг"} шинэчлэв (код ${exam.access_code}` +
             `${kept ? `, хариулттай ${kept} асуулт хадгалагдсан` : ""})`,
         );
       });
     } catch (e) {
-      console.error(`${grade}-р анги ${variant}: шинэчлээгүй — ${(e as Error).message}`);
+      console.error(`${grade}-р анги${term > 1 ? ` ХӨ-${term}` : ""} ${variant}: шинэчлээгүй — ${(e as Error).message}`);
       process.exitCode = 1;
     }
   }
 }
 
-for (const g of grades) {
+for (const g of allGrades) {
+  const term = g.term ?? 1;
   for (const variant of ["A", "B"] as Variant[]) {
-    const [existing] = await sql`select id from exams where grade = ${g.grade} and variant = ${variant}`;
+    const [existing] = await sql`select id from exams where grade = ${g.grade} and variant = ${variant} and term = ${term}`;
     if (existing) continue;
     await sql.begin(async (tx) => {
       const row = examRow(g, variant);
       const [exam] = await tx`
-        insert into exams ${tx({ ...row, notes: tx.json(row.notes), units: tx.json(row.units), access_code: newAccessCode() })}
+        insert into exams ${tx({
+          ...row,
+          notes: tx.json(row.notes),
+          units: tx.json(row.units),
+          classes: tx.json(row.classes),
+          access_code: newAccessCode(),
+        })}
         returning id, access_code`;
       for (const q of questionRows(g.variants[variant])) {
         await tx`
@@ -109,7 +120,7 @@ for (const g of grades) {
             rubric: tx.json(q.rubric as never),
           })}`;
       }
-      console.log(`+ ${g.grade}-р анги ${variant}: код ${exam.access_code}`);
+      console.log(`+ ${g.grade}-р анги${term > 1 ? ` ХӨ-${term}` : ""} ${variant}: код ${exam.access_code}`);
     });
   }
 }

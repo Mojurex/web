@@ -77,7 +77,7 @@ export function SettingsForm({ exam }: { exam: Exam }) {
         </label>
         <label className="flex flex-col gap-1">
           <span className="font-semibold">Б хэсэг (минут)</span>
-          <input name="section_b_minutes" type="number" min={1} max={300} defaultValue={exam.section_b_minutes} className="field" />
+          <input name="section_b_minutes" type="number" min={0} max={300} defaultValue={exam.section_b_minutes} className="field" />
         </label>
       </div>
       <p className="text-sm text-muted">Хугацааны өөрчлөлт шинээр эхлэх сурагчдад үйлчилнэ.</p>

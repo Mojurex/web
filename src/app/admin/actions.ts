@@ -53,8 +53,9 @@ export async function updateExamSettings(examId: string, _prev: FormState, form:
   const focus = Number(form.get("focus_limit"));
   const title = String(form.get("title") ?? "").trim();
   if (!title) return { error: "Гарчиг хоосон байж болохгүй." };
-  if (![a, b].every((m) => Number.isInteger(m) && m >= 1 && m <= 300)) {
-    return { error: "Хугацаа 1–300 минутын бүхэл тоо байна." };
+  // Б хэсэггүй шалгалтад (ХӨ-2) Б-ийн хугацаа 0 байж болно.
+  if (!(Number.isInteger(a) && a >= 1 && a <= 300 && Number.isInteger(b) && b >= 0 && b <= 300)) {
+    return { error: "Хугацаа 1–300 минутын бүхэл тоо байна (Б хэсэггүй бол 0)." };
   }
   if (!Number.isInteger(focus) || focus < 0 || focus > 20) return { error: "Цонх солих хязгаар 0–20 байна." };
   await sql`

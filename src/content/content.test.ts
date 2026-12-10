@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { autoScore } from "@/lib/grading";
-import { grades } from ".";
+import { allGrades as grades } from ".";
 import { validateGrade } from "./validate";
 
 describe("агуулга", () => {
-  it.each(grades.map((g) => [g.grade, g] as const))("%i-р анги бүтэц, оноо зөв", (_n, g) => {
+  it.each(grades.map((g) => [`${g.grade}${g.term ? ` ХӨ-${g.term}` : ""}`, g] as const))("%s-р анги бүтэц, оноо зөв", (_n, g) => {
     expect(validateGrade(g)).toEqual([]);
   });
 

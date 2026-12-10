@@ -43,8 +43,14 @@ export async function joinExam(code: string, name: string, className: string): P
   const [exam] = await sql<Exam[]>`select * from exams where access_code = ${code.trim().toUpperCase()}`;
   if (!exam) return { ok: false, error: "Ийм кодтой шалгалт олдсонгүй. Кодоо шалгаад дахин оруулна уу." };
   if (!exam.is_open) return { ok: false, error: "Энэ шалгалт одоогоор хаалттай байна. Багш нээхийг хүлээнэ үү." };
-  if (!classesFor(exam.grade).includes(className)) {
-    return { ok: false, error: `Энэ бол ${exam.grade}-р ангийн шалгалт. Анги, бүлгээ зөв сонгоно уу.` };
+  const allowed = exam.classes.length ? exam.classes : classesFor(exam.grade);
+  if (!allowed.includes(className)) {
+    return {
+      ok: false,
+      error: exam.classes.length
+        ? `Энэ шалгалтыг ${exam.classes.join(", ")} бүлэг өгнө. Анги, бүлгээ зөв сонгоно уу.`
+        : `Энэ бол ${exam.grade}-р ангийн шалгалт. Анги, бүлгээ зөв сонгоно уу.`,
+    };
   }
 
   const cookie = await readAttemptCookie();

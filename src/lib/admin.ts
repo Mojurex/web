@@ -31,7 +31,7 @@ export async function examList(): Promise<ExamListItem[]> {
       count(a.id) filter (where a.section <> 'done')::int as active
     from exams e left join attempts a on a.exam_id = e.id
     group by e.id
-    order by e.grade, e.variant`;
+    order by e.term desc, e.grade, e.variant`;
 }
 
 export type AttemptWithScore = Attempt & { score: AttemptScore };

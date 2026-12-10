@@ -18,8 +18,11 @@ function expandRange(spec: string): string[] {
 
 export function validateGrade(g: GradeContent): string[] {
   const errors: string[] = [];
+  const term = g.term ?? 1;
+  const [aMax, bMax] = term === 1 ? [40, 60] : [30, 0];
   for (const [variant, v] of Object.entries(g.variants)) {
-    const at = (where: string, msg: string) => errors.push(`${g.grade}-р анги ${variant} ${where}: ${msg}`);
+    const at = (where: string, msg: string) =>
+      errors.push(`${g.grade}-р анги${term > 1 ? ` ХӨ-${term}` : ""} ${variant} ${where}: ${msg}`);
 
     v.sectionA.forEach((q: Question, i) => {
       if (q.n !== String(i + 1)) at(`А${q.n}`, `дугаар дараалалгүй (хүлээсэн ${i + 1})`);
@@ -39,7 +42,7 @@ export function validateGrade(g: GradeContent): string[] {
       }
     });
     const aTotal = sum(v.sectionA.map((q) => q.points));
-    if (aTotal !== 40) at("А хэсэг", `нийт ${aTotal} ≠ 40`);
+    if (aTotal !== aMax) at("А хэсэг", `нийт ${aTotal} ≠ ${aMax}`);
 
     const unitQs = v.units.flatMap((u) => expandRange(u.questions));
     const allQs = v.sectionA.map((q) => q.n);
@@ -50,7 +53,7 @@ export function validateGrade(g: GradeContent): string[] {
     }
 
     const bTotal = sum(v.sectionB.map((t) => t.points));
-    if (bTotal !== 60) at("Б хэсэг", `нийт ${bTotal} ≠ 60`);
+    if (bTotal !== bMax) at("Б хэсэг", `нийт ${bTotal} ≠ ${bMax}`);
     for (const t of v.sectionB) {
       const partSum = sum(t.parts.map((p) => p.points));
       if (partSum !== t.points) at(t.n, `хэсгүүд ${partSum} ≠ ${t.points}`);

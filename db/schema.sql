@@ -78,6 +78,10 @@ alter table exams add column if not exists focus_limit int not null default 3;
 alter table attempts add column if not exists focus_count int not null default 0;
 alter table attempts add column if not exists focus_log jsonb not null default '[]';
 alter table attempts add column if not exists ended_by_focus boolean not null default false;
+-- Хөндлөнгийн шалгалтын дугаар (ХӨ-1, ХӨ-2 …). Хуучин шалгалтууд 1.
+alter table exams add column if not exists term int not null default 1;
+-- Шалгалт өгөх бүлгүүд (жишээ нь ["4-1"]). Хоосон бол тухайн ангийн бүх бүлэг.
+alter table exams add column if not exists classes jsonb not null default '[]';
 -- Сурагчийн анги, бүлэг (жишээ нь «6-2»). Хуучин оролдлогод хоосон.
 alter table attempts add column if not exists class_name text not null default '';
 

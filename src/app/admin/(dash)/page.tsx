@@ -5,7 +5,11 @@ import { OpenToggle } from "./OpenToggle";
 
 export default async function AdminHome() {
   const exams = await examList();
-  const grades = [...new Set(exams.map((e) => e.grade))];
+  // Шинэ улирал эхэнд: ХӨ-2, дараа нь ХӨ-1. Улирал бүрт анги бүр нэг мөр.
+  const groups = [...new Set(exams.map((e) => `${e.term}:${e.grade}`))].map((k) => {
+    const [term, grade] = k.split(":").map(Number);
+    return { term, grade, variants: exams.filter((e) => e.term === term && e.grade === grade) };
+  });
   return (
     <main>
       <h1 className="text-3xl font-bold">Шалгалтууд</h1>
@@ -16,13 +20,22 @@ export default async function AdminHome() {
         <LiveRefresh topic="exams" />
       </div>
       <div className="mt-6 flex flex-col gap-4">
-        {grades.map((grade) => {
-          const variants = exams.filter((e) => e.grade === grade);
+        {groups.map(({ term, grade, variants }, i) => {
+          const heading = i === 0 || groups[i - 1].term !== term;
           return (
-            <section key={grade} className="grid gap-4 rounded-2xl border border-line bg-surface p-5 md:grid-cols-[10rem_1fr]">
+            <div key={`${term}:${grade}`} className="flex flex-col gap-4">
+            {heading && (
+              <h2 className={`text-xl font-bold ${i > 0 ? "mt-4" : ""}`}>
+                ХӨ-{term} · {term === 1 ? "1-р улирал" : `${term}-р улирал`}
+              </h2>
+            )}
+            <section className="grid gap-4 rounded-2xl border border-line bg-surface p-5 md:grid-cols-[10rem_1fr]">
               <div>
                 <h2 className="text-2xl font-bold">{grade}-р анги</h2>
                 <p className="text-sm text-muted">{variants[0].topic}</p>
+                {variants[0].classes.length > 0 && (
+                  <p className="mt-1 text-sm font-semibold">Бүлэг: {variants[0].classes.join(", ")}</p>
+                )}
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 {variants.map((e) => (
@@ -43,6 +56,7 @@ export default async function AdminHome() {
                 ))}
               </div>
             </section>
+            </div>
           );
         })}
       </div>
