@@ -25,6 +25,49 @@ export function scoreAttempt(questions: Question[], itemScores: Map<string, Item
   };
 }
 
+/**
+ * 2-р багшийн мөр бүрийн оноо: mcq ба автомат (blank) мөрийг 1-р багшийнхаас авна,
+ * бусдыг item_scores_2-оос. 2-р багш оролцоогүй бол null.
+ */
+export function secondScores(
+  q: Pick<Question, "type" | "rubric">,
+  first: ItemScores,
+  second: ItemScores,
+): (number | null)[] | null {
+  if (q.type === "mcq") return first ?? null;
+  if (!second?.some((x, i) => x !== null && !q.rubric[i]?.blank)) return null;
+  return q.rubric.map((r, i) => (r.blank ? (first?.[i] ?? null) : (second[i] ?? null)));
+}
+
+/** Багш шалгах мөртэй (автомат биш) асуулт эсэх. */
+export const needsTeacher = (q: Pick<Question, "type" | "rubric">) => q.type !== "mcq" && q.rubric.some((r) => !r.blank);
+
+export type SecondScore = { total: number; graded: number; pending: number; diffs: number };
+
+/** 2-р багшийн нийт оноо ба 1-р багшаас зөрсөн даалгаврын тоо. Оролцоогүй бол null. */
+export function scoreSecond(
+  questions: Question[],
+  first: Map<string, ItemScores>,
+  second: Map<string, ItemScores>,
+): SecondScore | null {
+  let total = 0, graded = 0, pending = 0, diffs = 0, any = false;
+  for (const q of questions) {
+    const s1 = first.get(q.id);
+    const s2 = secondScores(q, s1, second.get(q.id));
+    if (needsTeacher(q)) {
+      if (s2) any = true;
+      const sum2 = summarize(s2, itemCount(q));
+      if (s2 && sum2.graded) {
+        graded += 1;
+        const sum1 = summarize(s1, itemCount(q));
+        if (sum1.graded && sum1.score !== sum2.score) diffs += 1;
+      } else pending += 1;
+      total += sum2.score;
+    } else total += summarize(s1, itemCount(q)).score;
+  }
+  return any ? { total, graded, pending, diffs } : null;
+}
+
 /** «1–4, 11» → ["1","2","3","4","11"] */
 export function unitQuestions(spec: string): string[] {
   return spec.split(",").flatMap((part) => {

@@ -16,7 +16,7 @@ const Workspace = dynamic(() => import("@/components/Workspace").then((m) => m.W
 type Status = "idle" | "saving" | "saved" | "error";
 
 /** Оноо өөрчлөгдөхөд 700мс-ийн дараа хадгална. */
-function useGradeSaver(attemptId: string, questionId: string) {
+function useGradeSaver(attemptId: string, questionId: string, grader: 1 | 2 = 1) {
   const [status, setStatus] = useState<Status>("idle");
   const [error, setError] = useState("");
   const timer = useRef<ReturnType<typeof setTimeout>>(null);
@@ -25,7 +25,7 @@ function useGradeSaver(attemptId: string, questionId: string) {
     setStatus("saving");
     timer.current = setTimeout(async () => {
       try {
-        const res = await saveGrade(attemptId, questionId, scores, comment);
+        const res = await saveGrade(attemptId, questionId, scores, comment, grader);
         setStatus(res.error ? "error" : "saved");
         setError(res.error ?? "");
       } catch {
@@ -51,12 +51,21 @@ function ScoreInput({
   max,
   onChange,
   label,
+  disabled = false,
 }: {
   value: number | null;
   max: number;
   onChange: (v: number | null) => void;
   label: string;
+  disabled?: boolean;
 }) {
+  if (disabled) {
+    return (
+      <span className="h-8 w-16 shrink-0 rounded-md bg-paper px-2 py-1 text-right font-mono text-muted tabular-nums" title="Систем шалгасан">
+        {value ?? "—"}
+      </span>
+    );
+  }
   return (
     <div className="flex shrink-0 items-center gap-1">
       <button
@@ -228,19 +237,29 @@ export function GradeCard({
   sharedFrom,
   initialScores,
   initialComment,
+  grader = 1,
+  otherScores = null,
 }: {
   attemptId: string;
   question: GradeQuestion;
   response: AnswerResponse;
   sharedFrom: string | null;
+  /** Энэ багшийн оноо. 2-р багшид автомат мөр нь 1-р багшийнхаас ирнэ. */
   initialScores: (number | null)[];
   initialComment: string;
+  grader?: 1 | 2;
+  /** Нөгөө багшийн оноо (харьцуулахад). Оролцоогүй бол null. */
+  otherScores?: (number | null)[] | null;
 }) {
   const [scores, setScores] = useState(initialScores);
   const [comment, setComment] = useState(initialComment);
-  const { status, error, save } = useGradeSaver(attemptId, q.id);
+  const { status, error, save } = useGradeSaver(attemptId, q.id, grader);
   const total = scores.reduce<number>((s, x) => s + (x ?? 0), 0);
   const graded = scores.every((s) => s !== null);
+  const other = otherScores && otherScores.some((x, i) => x !== null && !q.rubric[i]?.blank) ? otherScores : null;
+  const otherTotal = other?.reduce<number>((s, x) => s + (x ?? 0), 0) ?? 0;
+  const otherGraded = !!other && other.every((s) => s !== null);
+  const otherName = grader === 1 ? "2-р багш" : "1-р багш";
   const parts = q.type === "task" ? (q.payload as TaskPayload).parts : [];
 
   const marks = Object.fromEntries(
@@ -280,11 +299,21 @@ export function GradeCard({
       </div>
       <aside className="flex flex-col gap-3 xl:border-l xl:border-line xl:pl-5">
         <div className="flex items-baseline justify-between">
-          <span className="font-semibold">Шалгуур</span>
+          <span className="font-semibold">Шалгуур · {grader}-р багш</span>
           <span className={`font-mono text-xl font-bold tabular-nums ${graded ? "" : "text-warn"}`}>
             {total}/{q.points}
           </span>
         </div>
+        {other && (
+          <p
+            className={`-mt-2 rounded-md px-2 py-1 text-sm ${
+              graded && otherGraded && otherTotal !== total ? "bg-warn-tint font-semibold text-warn" : "bg-paper text-muted"
+            }`}
+          >
+            {otherName}: {otherTotal}/{q.points}
+            {graded && otherGraded && (otherTotal === total ? " · ижил" : ` · зөрүү ${Math.abs(otherTotal - total)}`)}
+          </p>
+        )}
         {groups.map((g, gi) => (
           <div key={gi} className="flex flex-col gap-2">
             {g.title && <p className="border-t border-line pt-2 text-sm font-semibold text-indigo">{g.title}</p>}
@@ -293,8 +322,24 @@ export function GradeCard({
                 <span className="text-sm">
                   {item.label}
                   {item.blank && <span className="ml-1 rounded bg-tint px-1 text-xs text-indigo">автомат</span>}
+                  {other && !item.blank && other[index] !== null && (
+                    <span
+                      className={`ml-1 rounded px-1 text-xs ${
+                        scores[index] !== null && other[index] !== scores[index] ? "bg-warn-tint font-semibold text-warn" : "bg-paper text-muted"
+                      }`}
+                      title={otherName}
+                    >
+                      {grader === 1 ? "Б2" : "Б1"}: {other[index]}
+                    </span>
+                  )}
                 </span>
-                <ScoreInput value={scores[index]} max={item.points} label={item.label} onChange={(v) => set(index, v)} />
+                <ScoreInput
+                  value={scores[index]}
+                  max={item.points}
+                  label={item.label}
+                  disabled={grader === 2 && !!item.blank}
+                  onChange={(v) => set(index, v)}
+                />
               </div>
             ))}
           </div>
@@ -303,13 +348,14 @@ export function GradeCard({
           type="button"
           className="btn btn-ghost self-start text-sm"
           onClick={() => {
-            const full = q.rubric.map((r) => r.points);
+            const full = q.rubric.map((r, i) => (grader === 2 && r.blank ? scores[i] : r.points));
             setScores(full);
             save(full, comment);
           }}
         >
           Бүгдэд бүтэн оноо
         </button>
+        {grader === 1 && (
         <label className="flex flex-col gap-1">
           <span className="text-sm font-semibold">Тайлбар</span>
           <textarea
@@ -321,6 +367,7 @@ export function GradeCard({
             }}
           />
         </label>
+        )}
         <StatusText status={status} error={error} />
       </aside>
     </article>
@@ -332,11 +379,13 @@ export function AttemptHeaderActions({
   examId,
   note,
   nextId,
+  grader = 1,
 }: {
   attemptId: string;
   examId: string;
   note: string;
   nextId?: string;
+  grader?: 1 | 2;
 }) {
   const [value, setValue] = useState(note);
   const [pending, start] = useTransition();
@@ -353,7 +402,7 @@ export function AttemptHeaderActions({
         />
       </label>
       {nextId && (
-        <Link href={`/admin/attempts/${nextId}`} className="btn btn-primary">
+        <Link href={`/admin/attempts/${nextId}${grader === 2 ? "?grader=2" : ""}`} className="btn btn-primary">
           Дараагийн сурагч →
         </Link>
       )}

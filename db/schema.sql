@@ -86,6 +86,8 @@ alter table exams add column if not exists classes jsonb not null default '[]';
 alter table exams add column if not exists subject text not null default 'programming';
 -- Сурагчийн анги, бүлэг (жишээ нь «6-2»). Хуучин оролдлогод хоосон.
 alter table attempts add column if not exists class_name text not null default '';
+-- 2-р багшийн бие даасан үнэлгээ (item_scores-тэй ижил бүтэцтэй). Албан ёсны оноо нь item_scores (1-р багш).
+alter table answers add column if not exists item_scores_2 jsonb;
 
 alter table teachers enable row level security;
 alter table exams enable row level security;

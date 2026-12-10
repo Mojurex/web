@@ -169,6 +169,7 @@ export async function saveGrade(
   questionId: string,
   scores: (number | null)[],
   comment: string,
+  grader: 1 | 2 = 1,
 ): Promise<FormState> {
   await requireTeacher();
   const [q] = await sql<Question[]>`
@@ -179,6 +180,17 @@ export async function saveGrade(
   const maxes = q.type === "mcq" ? [q.points] : q.rubric.map((r) => r.points);
   if (!padded.every((s, i) => validItemScore(s, maxes[i]))) {
     return { error: "Оноо 0-ээс шалгуурын дээд оноо хүртэл, 0.5-ын алхамтай байна." };
+  }
+  if (grader === 2) {
+    if (q.type === "mcq") return { error: "Сонгох асуултыг систем шалгадаг." };
+    // Автомат мөрийг 2-р багш өөрчлөхгүй (1-р багшийнхаас авна).
+    const own = padded.map((s, i) => (q.rubric[i]?.blank ? null : s));
+    await sql`
+      insert into answers (attempt_id, question_id, item_scores_2)
+      values (${attemptId}, ${questionId}, ${sql.json(own)})
+      on conflict (attempt_id, question_id) do update set item_scores_2 = excluded.item_scores_2`;
+    revalidatePath("/admin", "layout");
+    return { ok: "Хадгалагдлаа." };
   }
   await sql`
     insert into answers (attempt_id, question_id, item_scores, comment)

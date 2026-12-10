@@ -1,7 +1,7 @@
 import { attemptAnswers, padScores } from "@/lib/admin";
 import { sql } from "@/lib/db";
 import { fullQuestions, getExam, hasOwnCode } from "@/lib/exam";
-import { scoreAttempt } from "@/lib/scoring";
+import { needsTeacher, scoreAttempt, scoreSecond, secondScores } from "@/lib/scoring";
 import type { Attempt } from "@/lib/types";
 import { isOnlineTask, workspaceOwner } from "@/lib/types";
 import Link from "next/link";
@@ -12,14 +12,24 @@ function fmt(n: number) {
   return Number.isInteger(n) ? String(n) : n.toFixed(1);
 }
 
-export default async function AttemptPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function AttemptPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ grader?: string }>;
+}) {
   const { id } = await params;
+  const grader = (await searchParams).grader === "2" ? 2 : 1;
   const [attempt] = await sql<Attempt[]>`select * from attempts where id = ${id}`;
   if (!attempt) notFound();
   const exam = (await getExam(attempt.exam_id))!;
   const questions = await fullQuestions(exam.id);
   const answers = await attemptAnswers(id);
-  const score = scoreAttempt(questions, new Map([...answers].map(([k, v]) => [k, v.item_scores])));
+  const first = new Map([...answers].map(([k, v]) => [k, v.item_scores]));
+  const score = scoreAttempt(questions, first);
+  const score2 = scoreSecond(questions, first, new Map([...answers].map(([k, v]) => [k, v.item_scores_2])));
+  const hasOpen = questions.some(needsTeacher);
 
   const [next] = await sql<{ id: string }[]>`
     select id from attempts
@@ -58,15 +68,49 @@ export default async function AttemptPage({ params }: { params: Promise<{ id: st
               </dd>
             </div>
             <div>
-              <dt className="text-sm text-muted">Нийт</dt>
+              <dt className="text-sm text-muted">Нийт{score2 ? " · 1-р багш" : ""}</dt>
               <dd className="font-mono text-3xl font-bold text-indigo tabular-nums">{fmt(score.total)}</dd>
             </div>
+            {score2 && (
+              <div>
+                <dt className="text-sm text-muted">2-р багш</dt>
+                <dd className="font-mono text-3xl font-bold tabular-nums">{fmt(score2.total)}</dd>
+              </div>
+            )}
           </dl>
         </div>
         <p className={`mt-3 text-sm ${score.pending ? "text-warn" : "text-good"}`}>
           {score.pending ? `${score.pending} даалгаврыг шалгах шаардлагатай.` : "Бүх даалгаврыг шалгасан."}
+          {score2 && (
+            <span className={score2.diffs ? "font-semibold text-warn" : "text-muted"}>
+              {" "}
+              2-р багш: {score2.graded} даалгавар шалгасан
+              {score2.pending ? `, ${score2.pending} үлдсэн` : ""}
+              {score2.diffs ? ` · ${score2.diffs} даалгаварт оноо зөрсөн` : " · зөрүүгүй"}.
+            </span>
+          )}
         </p>
-        <AttemptHeaderActions attemptId={attempt.id} examId={exam.id} note={attempt.note} nextId={next?.id} />
+        {hasOpen && (
+          <nav className="mt-3 flex flex-wrap items-center gap-2 text-sm" aria-label="Дүгнэж буй багш">
+            <span className="text-muted">Дүгнэж буй:</span>
+            {([1, 2] as const).map((g) => (
+              <Link
+                key={g}
+                href={g === 1 ? `/admin/attempts/${id}` : `/admin/attempts/${id}?grader=2`}
+                className={`rounded-full border px-3 py-1 font-semibold ${
+                  grader === g ? "border-indigo bg-indigo text-white" : "border-line bg-surface text-ink hover:bg-tint"
+                }`}
+                aria-current={grader === g ? "page" : undefined}
+              >
+                {g}-р багш
+              </Link>
+            ))}
+            <span className="text-muted">
+              {grader === 1 ? "Албан ёсны дүн нь 1-р багшийн оноо." : "2-р багшийн оноо тусдаа хадгалагдана, албан ёсны дүнг өөрчлөхгүй."}
+            </span>
+          </nav>
+        )}
+        <AttemptHeaderActions attemptId={attempt.id} examId={exam.id} note={attempt.note} nextId={next?.id} grader={grader} />
       </div>
 
       {attempt.focus_log.length > 0 && (
@@ -108,7 +152,8 @@ export default async function AttemptPage({ params }: { params: Promise<{ id: st
               const sharedFrom = owner.id !== q.id ? owner.number : null;
               return (
                 <GradeCard
-                  key={q.id}
+                  key={`${q.id}:${grader}`}
+                  grader={grader}
                   attemptId={attempt.id}
                   question={{
                     id: q.id,
@@ -123,7 +168,17 @@ export default async function AttemptPage({ params }: { params: Promise<{ id: st
                   }}
                   response={answers.get(owner.id)?.response ?? {}}
                   sharedFrom={sharedFrom}
-                  initialScores={padScores(q, answers.get(q.id)?.item_scores)}
+                  initialScores={
+                    grader === 1
+                      ? padScores(q, answers.get(q.id)?.item_scores)
+                      : padScores(q, secondScores(q, answers.get(q.id)?.item_scores, answers.get(q.id)?.item_scores_2) ??
+                          q.rubric.map((r, i) => (r.blank ? (answers.get(q.id)?.item_scores?.[i] ?? null) : null)))
+                  }
+                  otherScores={
+                    grader === 1
+                      ? secondScores(q, answers.get(q.id)?.item_scores, answers.get(q.id)?.item_scores_2)
+                      : padScores(q, answers.get(q.id)?.item_scores)
+                  }
                   initialComment={answers.get(q.id)?.comment ?? ""}
                 />
               );

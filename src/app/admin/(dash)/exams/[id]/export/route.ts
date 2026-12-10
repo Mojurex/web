@@ -26,7 +26,12 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const scores = new Map(rows.map((r) => [`${r.attempt_id}:${r.question_id}`, r.item_scores]));
 
   const variant = exam.variant === "A" ? "А" : "Б";
-  const header = ["Сурагчийн нэр", "Бүлэг", "Код", "Хув.", ...questions.map((q) => q.number), "А", "Б", "Нийт", "Шалгаагүй", "Тэмдэглэл"];
+  const hasSecond = attempts.some((a) => a.score2);
+  const header = [
+    "Сурагчийн нэр", "Бүлэг", "Код", "Хув.", ...questions.map((q) => q.number), "А", "Б", "Нийт",
+    ...(hasSecond ? ["Нийт (2-р багш)", "Зөрүүтэй даалгавар"] : []),
+    "Шалгаагүй", "Тэмдэглэл",
+  ];
   const lines = [header.map(cell).join(",")];
   for (const a of attempts) {
     const perQuestion = questions.map((q) => {
@@ -34,7 +39,9 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
       return graded ? score : score ? `${score}?` : "";
     });
     lines.push(
-      [a.student_name, a.class_name, hasOwnCode(a) ? a.student_code : "", variant, ...perQuestion, a.score.A.score, a.score.B.score, a.score.total, a.score.pending, a.note]
+      [a.student_name, a.class_name, hasOwnCode(a) ? a.student_code : "", variant, ...perQuestion, a.score.A.score, a.score.B.score, a.score.total,
+        ...(hasSecond ? [a.score2 ? a.score2.total : "", a.score2 ? a.score2.diffs : ""] : []),
+        a.score.pending, a.note]
         .map(cell)
         .join(","),
     );

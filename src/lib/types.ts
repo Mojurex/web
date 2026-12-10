@@ -118,6 +118,8 @@ export type AnswerRow = {
   question_id: string;
   response: AnswerResponse;
   item_scores: (number | null)[] | null;
+  /** 2-р багшийн оноо. Автомат (blank) мөр, mcq-д ашиглахгүй. */
+  item_scores_2: (number | null)[] | null;
   comment: string;
   updated_at: Date;
 };

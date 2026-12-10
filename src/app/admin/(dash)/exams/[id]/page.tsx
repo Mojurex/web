@@ -104,6 +104,7 @@ async function Students({ examId, questions, cls }: { examId: string; questions:
       </div>
     );
   }
+  const hasSecond = attempts.some((a) => a.score2);
   const maxA = questions.filter((q) => q.section === "A").reduce((s, q) => s + q.points, 0);
   const maxB = questions.filter((q) => q.section === "B").reduce((s, q) => s + q.points, 0);
   const missedB = questions.some((q) => q.section === "B" && isOnlineTask(q))
@@ -150,6 +151,7 @@ async function Students({ examId, questions, cls }: { examId: string; questions:
               <th className="px-4 py-2 text-right font-semibold">А /{maxA}</th>
               <th className="px-4 py-2 text-right font-semibold">Б /{maxB}</th>
               <th className="px-4 py-2 text-right font-semibold">Нийт</th>
+              {hasSecond && <th className="px-4 py-2 text-right font-semibold">2-р багш</th>}
               <th className="px-4 py-2 font-semibold">
                 <span className="sr-only">Үйлдэл</span>
               </th>
@@ -192,6 +194,20 @@ async function Students({ examId, questions, cls }: { examId: string; questions:
                 <td className="px-4 py-3 text-right font-mono tabular-nums">{fmt(a.score.A.score)}</td>
                 <td className="px-4 py-3 text-right font-mono tabular-nums">{fmt(a.score.B.score)}</td>
                 <td className="px-4 py-3 text-right font-mono text-lg font-bold tabular-nums">{fmt(a.score.total)}</td>
+                {hasSecond && (
+                  <td className="px-4 py-3 text-right">
+                    {a.score2 ? (
+                      <>
+                        <span className="font-mono text-lg tabular-nums">{fmt(a.score2.total)}</span>
+                        <div className={`text-xs ${a.score2.diffs ? "font-semibold text-warn" : "text-muted"}`}>
+                          {a.score2.pending ? `${a.score2.pending} үлдсэн` : a.score2.diffs ? `${a.score2.diffs} зөрүүтэй` : "ижил"}
+                        </div>
+                      </>
+                    ) : (
+                      <span className="text-muted">—</span>
+                    )}
+                  </td>
+                )}
                 <td className="px-4 py-3">
                   <AttemptActions attemptId={a.id} section={a.section} />
                 </td>

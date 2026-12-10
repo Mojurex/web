@@ -2,7 +2,7 @@ import "server-only";
 import { redirect } from "next/navigation";
 import { sql } from "./db";
 import { itemCount } from "./grading";
-import { scoreAttempt, type AttemptScore } from "./scoring";
+import { scoreAttempt, scoreSecond, type AttemptScore, type SecondScore } from "./scoring";
 import { readTeacherId } from "./session";
 import type { AnswerRow, Attempt, Exam, Question } from "./types";
 
@@ -34,21 +34,28 @@ export async function examList(): Promise<ExamListItem[]> {
     order by e.term desc, e.subject desc, e.grade, e.variant`;
 }
 
-export type AttemptWithScore = Attempt & { score: AttemptScore };
+export type AttemptWithScore = Attempt & { score: AttemptScore; score2: SecondScore | null };
 
 export async function examAttempts(examId: string, questions: Question[]): Promise<AttemptWithScore[]> {
   const attempts = await sql<Attempt[]>`
     select * from attempts where exam_id = ${examId} order by class_name, student_name, created_at`;
-  const answers = await sql<Pick<AnswerRow, "attempt_id" | "question_id" | "item_scores">[]>`
-    select ans.attempt_id, ans.question_id, ans.item_scores
+  const answers = await sql<Pick<AnswerRow, "attempt_id" | "question_id" | "item_scores" | "item_scores_2">[]>`
+    select ans.attempt_id, ans.question_id, ans.item_scores, ans.item_scores_2
     from answers ans join attempts a on a.id = ans.attempt_id
     where a.exam_id = ${examId}`;
-  const byAttempt = new Map<string, Map<string, (number | null)[] | null>>();
+  type Scores = Map<string, (number | null)[] | null>;
+  const byAttempt = new Map<string, Scores>();
+  const second = new Map<string, Scores>();
   for (const a of answers) {
     if (!byAttempt.has(a.attempt_id)) byAttempt.set(a.attempt_id, new Map());
+    if (!second.has(a.attempt_id)) second.set(a.attempt_id, new Map());
     byAttempt.get(a.attempt_id)!.set(a.question_id, a.item_scores);
+    second.get(a.attempt_id)!.set(a.question_id, a.item_scores_2);
   }
-  return attempts.map((a) => ({ ...a, score: scoreAttempt(questions, byAttempt.get(a.id) ?? new Map()) }));
+  return attempts.map((a) => {
+    const first = byAttempt.get(a.id) ?? new Map();
+    return { ...a, score: scoreAttempt(questions, first), score2: scoreSecond(questions, first, second.get(a.id) ?? new Map()) };
+  });
 }
 
 export async function itemScoresByAttempt(examId: string) {
