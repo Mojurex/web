@@ -4,10 +4,10 @@
 //   npm run db:seed -- --replace 4        — 4-р ангийн асуултуудыг агуулгаас шинэчилнэ
 //   npm run db:seed -- --replace 4 B      — зөвхөн Б хэсгийг (А-ийн хариултуудыг хөндөхгүй)
 //   npm run db:seed -- --replace 4 --term 2 — ХӨ-2-ын 4-р ангийн шалгалтыг шинэчилнэ (анхдагч ХӨ-1)
-//   npm run db:seed -- --replace 9 --term 2 --subject design — График дизайны шалгалт
+//   npm run db:seed -- --replace 9 --term 2 --subject design — График дизайны шалгалт (software — Программ хангамж)
 import postgres from "postgres";
 import { allGrades } from "@/content";
-import type { Variant } from "@/content/types";
+import { subjectNames, type Variant } from "@/content/types";
 import { examRow, newAccessCode, questionRows } from "@/lib/content-to-db";
 import { hashPassword } from "@/lib/password";
 
@@ -100,7 +100,7 @@ if (r >= 0) {
 for (const g of allGrades) {
   const term = g.term ?? 1;
   const subject = g.subject ?? "programming";
-  const label = `${subject === "design" ? "График дизайн " : ""}${g.grade}-р анги${term > 1 ? ` ХӨ-${term}` : ""}`;
+  const label = `${subject !== "programming" ? `${subjectNames[subject]} ` : ""}${g.grade}-р анги${term > 1 ? ` ХӨ-${term}` : ""}`;
   for (const variant of ["A", "B"] as Variant[]) {
     const [existing] = await sql`select id from exams where grade = ${g.grade} and variant = ${variant} and term = ${term} and subject = ${subject}`;
     if (existing) continue;

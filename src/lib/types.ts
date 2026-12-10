@@ -9,7 +9,7 @@ export type Exam = {
   variant: "A" | "B";
   /** Хөндлөнгийн шалгалтын дугаар (1 = ХӨ-1, 2 = ХӨ-2). */
   term: number;
-  subject: "programming" | "design";
+  subject: "programming" | "design" | "software";
   /** Шалгалт өгөх бүлгүүд. Хоосон бол тухайн ангийн бүх бүлэг. */
   classes: string[];
   title: string;

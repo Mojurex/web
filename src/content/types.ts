@@ -87,9 +87,13 @@ export type ExamVariant = {
   units: Unit[];
 };
 
-export type Subject = "programming" | "design";
+export type Subject = "programming" | "design" | "software";
 
-export const subjectNames: Record<Subject, string> = { programming: "Программчлал", design: "График дизайн" };
+export const subjectNames: Record<Subject, string> = {
+  programming: "Программчлал",
+  design: "График дизайн",
+  software: "Программ хангамж",
+};
 
 export type GradeContent = {
   grade: number;
@@ -101,6 +105,8 @@ export type GradeContent = {
   classes?: string[];
   roman: string;
   topic: string;
+  /** ХӨ-2+: А хэсгийн нийт оноо (анхдагч 30). */
+  sectionAPoints?: number;
   sectionAMinutes: number;
   sectionBMinutes: number;
   /** Багшийн хөтчийн ерөнхий үнэлгээний заавар. */

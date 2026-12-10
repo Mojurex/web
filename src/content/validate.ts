@@ -19,7 +19,7 @@ function expandRange(spec: string): string[] {
 export function validateGrade(g: GradeContent): string[] {
   const errors: string[] = [];
   const term = g.term ?? 1;
-  const [aMax, bMax] = term === 1 ? [40, 60] : [30, 0];
+  const [aMax, bMax] = term === 1 ? [40, 60] : [g.sectionAPoints ?? 30, 0];
   for (const [variant, v] of Object.entries(g.variants)) {
     const at = (where: string, msg: string) =>
       errors.push(`${g.grade}-р анги${term > 1 ? ` ХӨ-${term}` : ""} ${variant} ${where}: ${msg}`);
