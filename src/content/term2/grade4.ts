@@ -31,7 +31,7 @@ const grade4: GradeContent = {
         open(
           6,
           "Зүүн сум дарахад дүр зүүн тийш харж, зүүн тийш 10 алхах ёстой. Доорх блокуудаас хэрэгтэй 2-ыг сонгож, `when left arrow key pressed` блокийн доор дарааллаар нь бичнэ үү.\n\nБлокууд: `point in direction 90` · `change x by 10` · `change y by 10` · `point in direction -90` · `change x by -10`\n\n```scratch\nwhen left arrow key pressed\n___\n___\n```\n\n1-р блок: {{b1}}\n\n2-р блок: {{b2}}",
-          [blank("point in direction -90", "b1", ["point in direction -90"]), blank("change x by -10", "b2", ["change x by -10"])],
+          [blank("point in direction -90", "b1", ["point in direction -90", "point direction -90", "direction -90"]), blank("change x by -10", "b2", ["change x by -10", "change x -10", "x by -10"])],
           "point in direction -90, change x by -10",
           "none",
         ),
@@ -39,7 +39,7 @@ const grade4: GradeContent = {
         open(
           8,
           "Баруун сум дарахад дүр алхаж буй мэт харагдах ёстой. Хоосон нүдийг нөхөж бичнэ үү.\n\n```scratch\nwhen right arrow key pressed\npoint in direction 90\nchange x by (1)\n___\nwait 0.1 seconds\n```\n\n(1) тоо: {{x}}\n\nХоосон блок: {{b}}",
-          [blank("change x by 10", "x", ["10"]), blank("next costume", "b", ["next costume"])],
+          [blank("change x by 10", "x", ["10", "change x by 10"]), blank("next costume", "b", ["next costume", "next costum", "costume"])],
           "10, next costume",
           "none",
         ),
@@ -119,7 +119,7 @@ const grade4: GradeContent = {
         open(
           6,
           "Баруун сум дарахад дүр баруун тийш харж, баруун тийш 10 алхах ёстой. Доорх блокуудаас хэрэгтэй 2-ыг сонгож, `when right arrow key pressed` блокийн доор дарааллаар нь бичнэ үү.\n\nБлокууд: `point in direction -90` · `change y by -10` · `change x by 10` · `point in direction 90` · `change x by -10`\n\n```scratch\nwhen right arrow key pressed\n___\n___\n```\n\n1-р блок: {{b1}}\n\n2-р блок: {{b2}}",
-          [blank("point in direction 90", "b1", ["point in direction 90"]), blank("change x by 10", "b2", ["change x by 10"])],
+          [blank("point in direction 90", "b1", ["point in direction 90", "point direction 90", "direction 90"]), blank("change x by 10", "b2", ["change x by 10", "change x 10", "x by 10"])],
           "point in direction 90, change x by 10",
           "none",
         ),
@@ -127,7 +127,7 @@ const grade4: GradeContent = {
         open(
           8,
           "Зүүн сум дарахад дүр алхаж буй мэт харагдах ёстой. Хоосон нүдийг нөхөж бичнэ үү.\n\n```scratch\nwhen left arrow key pressed\npoint in direction (1)\nchange x by (2)\nnext costume\nwait 0.1 seconds\n```\n\n(1): {{d}}\n\n(2): {{x}}",
-          [blank("point in direction -90", "d", ["-90"]), blank("change x by -10", "x", ["-10"])],
+          [blank("point in direction -90", "d", ["-90", "point in direction -90"]), blank("change x by -10", "x", ["-10", "change x by -10"])],
           "(1) -90, (2) -10",
           "none",
         ),

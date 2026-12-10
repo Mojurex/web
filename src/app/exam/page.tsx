@@ -50,6 +50,7 @@ export default async function ExamPage() {
       questions={questions}
       initialAnswers={answers}
       focusLimit={exam.focus_limit}
+      onlyA={exam.term > 1}
       focusCount={attempt.focus_count}
     />
   );

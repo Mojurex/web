@@ -27,6 +27,8 @@ type Props = {
   initialAnswers: Record<string, AnswerResponse>;
   focusLimit: number;
   focusCount: number;
+  /** Б хэсэггүй шалгалт (ХӨ-2 …): А хэсгийг илгээхэд шалгалт дуусна. */
+  onlyA: boolean;
 };
 
 function isAnswered(q: PublicQuestion, r: AnswerResponse | undefined): boolean {
@@ -321,7 +323,7 @@ export function ExamClient(props: Props) {
             ) : (
               section === "A" && (
                 <button type="button" className="btn btn-primary" onClick={() => setConfirming(true)} disabled={submitting}>
-                  А хэсгийг илгээх
+                  {props.onlyA ? "Шалгалтыг илгээх" : "А хэсгийг илгээх"}
                 </button>
               )
             )}
@@ -358,12 +360,14 @@ export function ExamClient(props: Props) {
               {unanswered > 0
                 ? `${unanswered} ${section === "A" ? "асуулт" : "даалгавар"} хариулаагүй байна. ${section === "A" ? "Илгээх" : "Дуусгах"} үү?`
                 : section === "A"
-                  ? "А хэсгийг илгээх үү?"
+                  ? props.onlyA
+                    ? "Шалгалтыг илгээх үү?"
+                    : "А хэсгийг илгээх үү?"
                   : "Шалгалтыг дуусгах уу?"}
             </h2>
             <p className="mt-3">
               Илгээсний дараа хариултаа өөрчлөх боломжгүй.
-              {section === "A" && " Хэрэв практик хэсэгтэй бол түүний хугацаа шууд эхэлнэ."}
+              {section === "A" && !props.onlyA && " Хэрэв практик хэсэгтэй бол түүний хугацаа шууд эхэлнэ."}
             </p>
             {unanswered > 0 && (
               <p className="mt-3 rounded-lg bg-warn-tint px-3 py-2 text-warn">
