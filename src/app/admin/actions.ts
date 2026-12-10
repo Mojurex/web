@@ -120,6 +120,34 @@ export async function resetFocus(attemptId: string) {
   revalidatePath("/admin", "layout");
 }
 
+/**
+ * Таб сольсны улмаас автоматаар дуусгагдсан шалгалтыг дахин нээнэ: дуусгагдах үед байсан
+ * хэсэг рүү нь буцааж, тэр үед үлдсэн хугацааг (хамгийн багадаа 3 минут) дахин өгнө.
+ * Тоолуур 0 болж, сурагч кодоороо аль ч төхөөрөмжөөс дахин орно. Хариултууд хэвээр.
+ */
+export async function reopenAttempt(attemptId: string) {
+  await requireTeacher();
+  const [a] = await sql<Attempt[]>`select * from attempts where id = ${attemptId}`;
+  if (!a || a.section !== "done" || !a.ended_by_focus) return;
+  const inB = a.focus_log.at(-1)?.section === "B" && a.b_deadline && a.b_submitted_at;
+  const note = " Багш шалгалтыг дахин нээв.";
+  if (inB) {
+    await sql`
+      update attempts set section = 'B', b_submitted_at = null,
+        b_deadline = now() + greatest(b_deadline - b_submitted_at, interval '3 minutes'),
+        focus_count = 0, ended_by_focus = false, token_hash = null, note = trim(note || ${note})
+      where id = ${a.id}`;
+  } else {
+    await sql`
+      update attempts set section = 'A', a_submitted_at = null,
+        a_deadline = now() + greatest(a_deadline - coalesce(a_submitted_at, now()), interval '3 minutes'),
+        b_started_at = null, b_deadline = null, b_submitted_at = null,
+        focus_count = 0, ended_by_focus = false, token_hash = null, note = trim(note || ${note})
+      where id = ${a.id}`;
+  }
+  revalidatePath("/admin", "layout");
+}
+
 export async function deleteAttempt(attemptId: string, examId: string) {
   await requireTeacher();
   await sql`delete from attempts where id = ${attemptId}`;

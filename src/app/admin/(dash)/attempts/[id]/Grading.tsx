@@ -7,7 +7,7 @@ import type { AnswerResponse, FocusEvent, TaskPayload, TaskRubricItem } from "@/
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { deleteAttempt, resetFocus, saveGrade, saveNote } from "../../../actions";
+import { deleteAttempt, reopenAttempt, resetFocus, saveGrade, saveNote } from "../../../actions";
 
 const CodeEditor = dynamic(() => import("@/components/CodeEditor").then((m) => m.CodeEditor), { ssr: false });
 const Workspace = dynamic(() => import("@/components/Workspace").then((m) => m.Workspace), { ssr: false });
@@ -416,6 +416,20 @@ export function FocusLog({
             }
           >
             Тоолуурыг тэглэх
+          </button>
+        )}
+        {ended && (
+          <button
+            type="button"
+            className="btn btn-primary py-1 text-sm"
+            disabled={pending}
+            onClick={() =>
+              confirm(
+                "Шалгалтыг дахин нээх үү? Сурагч дуусгагдах үедээ байсан хэсэгтээ үлдсэн хугацаагаар (хамгийн багадаа 3 минут) үргэлжлүүлнэ. Тоолуур 0 болно.",
+              ) && start(() => reopenAttempt(attemptId))
+            }
+          >
+            Дахин нээх
           </button>
         )}
       </div>

@@ -207,7 +207,9 @@ export function ExamClient(props: Props) {
   const items = section === "A" ? questions.map((q) => ({ ownerId: q.id, members: [q] })) : groups;
   const [index, setIndex] = useState(0);
   const current = items[Math.min(index, items.length - 1)];
-  const unanswered = items.filter((g) => !isAnswered(g.members[0], answers[g.ownerId])).length;
+  const unansweredItems = items.filter((g) => !isAnswered(g.members[0], answers[g.ownerId]));
+  const unanswered = unansweredItems.length;
+  const unansweredLabels = unansweredItems.map((g) => g.members.map((m) => m.number).join("–"));
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -279,14 +281,12 @@ export function ExamClient(props: Props) {
           <p className={`text-sm text-muted ${section === "A" ? "mt-4" : ""}`}>
             {unanswered === 0 ? "Бүгдэд хариулсан." : `${unanswered} ${section === "A" ? "асуулт" : "даалгавар"} хариулаагүй.`}
           </p>
-          <button
-            type="button"
-            className={`btn btn-primary ${section === "A" ? "mt-4 w-full" : "ml-auto"}`}
-            onClick={() => setConfirming(true)}
-            disabled={submitting}
-          >
-            {section === "A" ? "А хэсгийг илгээх" : "Шалгалтыг дуусгах"}
-          </button>
+          {/* А хэсгийн илгээх товч санамсаргүй дарагдахгүйн тулд сүүлийн асуултын доор (main хэсэгт). */}
+          {section === "B" && (
+            <button type="button" className="btn btn-primary ml-auto" onClick={() => setConfirming(true)} disabled={submitting}>
+              Шалгалтыг дуусгах
+            </button>
+          )}
           {section === "A" && (
             <p className="mt-4 text-sm text-muted">
               Шалгалтын үеэр өөр таб руу шилжих, цонхоо жижигрүүлэхийг багш харна.
@@ -314,10 +314,16 @@ export function ExamClient(props: Props) {
             <button type="button" className="btn btn-ghost" onClick={() => setIndex(index - 1)} disabled={index === 0}>
               ← Өмнөх
             </button>
-            {index < items.length - 1 && (
+            {index < items.length - 1 ? (
               <button type="button" className="btn btn-ghost" onClick={() => setIndex(index + 1)}>
                 Дараах →
               </button>
+            ) : (
+              section === "A" && (
+                <button type="button" className="btn btn-primary" onClick={() => setConfirming(true)} disabled={submitting}>
+                  А хэсгийг илгээх
+                </button>
+              )
             )}
           </div>
         </main>
@@ -349,7 +355,11 @@ export function ExamClient(props: Props) {
         <div className="fixed inset-0 z-30 grid place-items-center bg-ink/40 p-4" role="dialog" aria-modal aria-labelledby="confirm-title">
           <div className="w-full max-w-md rounded-2xl bg-surface p-6">
             <h2 id="confirm-title" className="text-xl font-bold">
-              {section === "A" ? "А хэсгийг илгээх үү?" : "Шалгалтыг дуусгах уу?"}
+              {unanswered > 0
+                ? `${unanswered} ${section === "A" ? "асуулт" : "даалгавар"} хариулаагүй байна. ${section === "A" ? "Илгээх" : "Дуусгах"} үү?`
+                : section === "A"
+                  ? "А хэсгийг илгээх үү?"
+                  : "Шалгалтыг дуусгах уу?"}
             </h2>
             <p className="mt-3">
               Илгээсний дараа хариултаа өөрчлөх боломжгүй.
@@ -357,7 +367,7 @@ export function ExamClient(props: Props) {
             </p>
             {unanswered > 0 && (
               <p className="mt-3 rounded-lg bg-warn-tint px-3 py-2 text-warn">
-                {unanswered} {section === "A" ? "асуултад" : "даалгаварт"} хариулаагүй байна.
+                Хариулаагүй {section === "A" ? "асуултууд" : "даалгаврууд"}: {unansweredLabels.join(", ")}
               </p>
             )}
             {submitError && (
