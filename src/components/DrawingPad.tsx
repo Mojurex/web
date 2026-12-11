@@ -51,23 +51,27 @@ function StrokeShape({ s }: { s: DrawStroke }) {
   }
 }
 
-function Strokes({ strokes }: { strokes: DrawStroke[] }) {
+function Strokes({ strokes, bg }: { strokes: DrawStroke[]; bg?: string }) {
   return (
     <>
       <rect x={0} y={0} width={DRAW_W} height={DRAW_H} fill="#fff" />
       {strokes.map((s, i) => (
         <StrokeShape key={i} s={s} />
       ))}
+      {/* Дэвсгэр зургийг дээр нь multiply-гаар давхарлана: баллуурын цагаан зураас зургийг дахин харуулна. */}
+      {bg && (
+        <image href={bg} x={0} y={0} width={DRAW_W} height={DRAW_H} preserveAspectRatio="xMidYMid meet" style={{ mixBlendMode: "multiply", pointerEvents: "none" }} />
+      )}
     </>
   );
 }
 
 /** Зөвхөн харах (багшийн үнэлгээний хуудас). */
-export function DrawingView({ strokes }: { strokes: DrawStroke[] }) {
+export function DrawingView({ strokes, bg }: { strokes: DrawStroke[]; bg?: string }) {
   if (!strokes.length) return <p className="text-muted">Зураг зураагүй.</p>;
   return (
     <svg viewBox={`0 0 ${DRAW_W} ${DRAW_H}`} className="w-full rounded-lg border border-line" role="img" aria-label="Сурагчийн зураг">
-      <Strokes strokes={strokes} />
+      <Strokes strokes={strokes} bg={bg} />
     </svg>
   );
 }
@@ -78,7 +82,7 @@ const pointCount = (strokes: DrawStroke[]) => strokes.reduce((n, s) => n + s.p.l
  * Хулгана, мэдрэгч дэлгэц, үзгээр зурах самбар. Зураас бүрийг дуусахад (хуруу/товч
  * өргөхөд) onChange дуудна, тиймээс автомат хадгалалт хөдөлгөөн бүрээр явахгүй.
  */
-export function DrawingPad({ value, onChange }: { value: DrawStroke[]; onChange: (v: DrawStroke[]) => void }) {
+export function DrawingPad({ value, onChange, bg }: { value: DrawStroke[]; onChange: (v: DrawStroke[]) => void; bg?: string }) {
   const svg = useRef<SVGSVGElement>(null);
   const [tool, setTool] = useState<Tool>("pen");
   const [color, setColor] = useState(colors[0]);
@@ -224,7 +228,7 @@ export function DrawingPad({ value, onChange }: { value: DrawStroke[]; onChange:
           role="img"
           aria-label="Зурах самбар"
         >
-          <Strokes strokes={current ? [...value, current] : value} />
+          <Strokes strokes={current ? [...value, current] : value} bg={bg} />
         </svg>
         {text && (
           <input

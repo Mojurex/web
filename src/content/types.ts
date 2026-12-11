@@ -41,6 +41,8 @@ export type OpenQuestion = {
   prompt: string;
   /** Нүднээс гадна хариулт бичих талбар. Анхдагч нь "text". */
   input?: ResponseInput;
+  /** "drawing" самбарын дэвсгэр зураг (/tasks/...), сурагч зураг дээр шууд зурна. */
+  drawBg?: string;
   rubric: RubricItem[];
   /** Багшид харагдах жишиг хариулт. */
   key: string;

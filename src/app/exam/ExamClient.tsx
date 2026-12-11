@@ -149,7 +149,7 @@ function OpenAnswer({
   if (input === "drawing") {
     return (
       <div className="mt-5 flex flex-col gap-3">
-        <DrawingPad value={value.drawing ?? []} onChange={(drawing) => onChange({ ...value, drawing })} />
+        <DrawingPad value={value.drawing ?? []} onChange={(drawing) => onChange({ ...value, drawing })} bg={(q.payload as { bg?: string }).bg} />
         <label className="flex flex-col gap-1">
           <span className="text-sm font-semibold">Бичгээр хариулах хэсэг</span>
           <textarea

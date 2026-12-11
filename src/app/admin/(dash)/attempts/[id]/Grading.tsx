@@ -215,7 +215,7 @@ function StudentAnswer({ q, response, sharedFrom }: { q: GradeQuestion; response
   return (
     <div className="flex flex-col gap-3">
       {input === "flowchart" && <FlowDiagram nodes={response.flowchart ?? []} vertical />}
-      {input === "drawing" && <DrawingView strokes={response.drawing ?? []} />}
+      {input === "drawing" && <DrawingView strokes={response.drawing ?? []} bg={(q.payload as { bg?: string }).bg} />}
       {typeof input === "object" && input !== null && (
         <CodeEditor value={response.text ?? ""} lang={(input as { code: "python" }).code} readOnly minHeight="4rem" />
       )}

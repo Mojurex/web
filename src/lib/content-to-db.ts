@@ -41,7 +41,7 @@ export function questionRows(v: ExamVariant): QuestionRow[] {
           type: "open",
           points: q.points,
           prompt: q.prompt,
-          payload: { input: q.input ?? "text" },
+          payload: { input: q.input ?? "text", ...(q.drawBg ? { bg: q.drawBg } : {}) },
           answer_key: { key: q.key },
           rubric: q.rubric,
         },

@@ -36,7 +36,7 @@ export type TaskPayload = {
 };
 
 export type McqPayload = { options: [string, string][] };
-export type OpenPayload = { input: ResponseInput };
+export type OpenPayload = { input: ResponseInput; /** "drawing" самбарын дэвсгэр зураг. */ bg?: string };
 
 type Base = {
   id: string;
