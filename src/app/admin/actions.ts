@@ -5,7 +5,7 @@ import { newAccessCode } from "@/lib/content-to-db";
 import { padScores, requireTeacher } from "@/lib/admin";
 import { sql } from "@/lib/db";
 import { endAttempt } from "@/lib/exam";
-import { autoScore, correctedResponse, learnAccepted } from "@/lib/grading";
+import { correctedResponse, learnAccepted } from "@/lib/grading";
 import { hashPassword, verifyPassword } from "@/lib/password";
 import { validItemScore } from "@/lib/scoring";
 import { clearTeacherSession, setTeacherSession } from "@/lib/session";
@@ -200,10 +200,10 @@ export async function saveGrade(
     do update set item_scores = excluded.item_scores, comment = excluded.comment
     returning attempt_id, response, original_response, item_scores`;
   // Сурагчийн анх бичсэнээр (өмнө зассан бол original_response) тооцно.
-  const learned = await learnFromGrade(q, attemptId, row.original_response ?? row.response, padded);
+  await learnFromGrade(q, row.original_response ?? row.response, padded);
   await applyCorrections(q, [row]);
   revalidatePath("/admin", "layout");
-  return { ok: learned ? `Хадгалагдлаа. ${learned}` : "Хадгалагдлаа." };
+  return { ok: "Хадгалагдлаа." };
 }
 
 type AnswerState = {
@@ -235,43 +235,15 @@ async function applyCorrections(q: Question, rows: AnswerState[]) {
 
 /**
  * Багш түлхүүрээс өөр хариултад оноо өгвөл түүнийг асуултын «хүлээн зөвшөөрсөн хариулт»-д
- * нэмж, ижил хариулттай бусад сурагчдын 0 оноог тэр оноо хүртэл өсгөнө (хэзээ ч бууруулахгүй),
- * тэдний хариултыг ч оноонд таарсан хариулт болгоно. Багш 0 болговол жагсаалтаас хасна.
- * Тайлбар мессеж буцаана (өөрчлөлтгүй бол null).
+ * нэмнэ: дараа шалгалт өгөх сурагчид ижил хариулт бичвэл тэр оноог автоматаар авна. Аль
+ * хэдийн шалгалт өгсөн бусад сурагчдын оноог өөрчлөхгүй. Багш 0 болговол жагсаалтаас хасна.
  */
-async function learnFromGrade(q: Question, attemptId: string, response: AnswerResponse, scores: (number | null)[]) {
+async function learnFromGrade(q: Question, response: AnswerResponse, scores: (number | null)[]) {
   const l = learnAccepted(q, response, scores);
-  if (!l.added.length && !l.removed.length) return null;
+  if (!l.added.length && !l.removed.length) return;
   await sql`
     update questions set answer_key = ${sql.json(l.answer_key as never)}, rubric = ${sql.json(l.rubric as never)}
     where id = ${q.id}`;
-  if (!l.added.length) return "Энэ хариултыг хүлээн зөвшөөрсөн хариултаас хаслаа.";
-
-  const updated = { ...q, answer_key: l.answer_key, rubric: l.rubric } as Question;
-  const others = await sql<AnswerState[]>`
-    select attempt_id, response, original_response, item_scores from answers
-    where question_id = ${q.id} and attempt_id <> ${attemptId} and item_scores is not null`;
-  const raised = others.flatMap((o) => {
-    const auto = autoScore(updated, o.original_response ?? o.response);
-    const next = [...o.item_scores];
-    let changed = false;
-    for (const i of l.added) {
-      if (next[i] === 0 && (auto[i] ?? 0) > 0) {
-        next[i] = auto[i];
-        changed = true;
-      }
-    }
-    return changed ? [{ ...o, item_scores: next }] : [];
-  });
-  if (raised.length) {
-    await sql`
-      update answers x set item_scores = r.item_scores
-      from jsonb_to_recordset(${sql.json(raised.map((r) => ({ attempt_id: r.attempt_id, item_scores: r.item_scores })) as never)})
-        as r(attempt_id uuid, item_scores jsonb)
-      where x.question_id = ${q.id} and x.attempt_id = r.attempt_id`;
-    await applyCorrections(updated, raised);
-  }
-  return `Энэ хариултыг зөв хариултад нэмлээ${raised.length ? `, ижил хариулттай ${raised.length} сурагчийн оноо нэмэгдлээ` : ""}.`;
 }
 
 // ── Асуулт засах ────────────────────────────────────────────────────

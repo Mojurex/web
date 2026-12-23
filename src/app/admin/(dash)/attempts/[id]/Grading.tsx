@@ -109,8 +109,6 @@ type McqRow = {
   options: [string, string][];
   answer: string;
   choice: string | null;
-  /** Багш зөв болгохоос өмнө сурагчийн сонгосон нь. */
-  original: string | null;
   score: number | null;
 };
 
@@ -174,15 +172,6 @@ function McqLine({ attemptId, row }: { attemptId: string; row: McqRow }) {
           <b className={{ good: "text-good", partial: "text-warn", bad: "text-bad", none: "text-muted" }[verdict(score, row.points)]}>
             {row.choice ? `${row.choice} — ${chosen}` : "хариулаагүй"}
           </b>
-          {row.original && row.original !== row.choice && (
-            <span className="text-muted">
-              {" "}
-              (анх сонгосон: {row.original} — {row.options.find(([k]) => k === row.original)?.[1]}; багш зөв болгосон)
-            </span>
-          )}
-          {row.choice && row.choice !== row.answer && (score ?? 0) > 0 && (
-            <span className="text-warn"> (дутуу, багш оноо өгсөн)</span>
-          )}
           {row.choice !== row.answer && (
             <>
               {" "}
@@ -256,7 +245,6 @@ export function GradeCard({
   attemptId,
   question: q,
   response,
-  original,
   sharedFrom,
   initialScores,
   initialComment,
@@ -266,7 +254,6 @@ export function GradeCard({
   attemptId: string;
   question: GradeQuestion;
   response: AnswerResponse;
-  original: AnswerResponse | null;
   sharedFrom: string | null;
   /** Энэ багшийн оноо. 2-р багшид автомат мөр нь 1-р багшийнхаас ирнэ. */
   initialScores: (number | null)[];
@@ -314,15 +301,6 @@ export function GradeCard({
         </div>
         <Markdown source={q.prompt} blanks={response.blanks ?? {}} marks={marks} />
         <StudentAnswer q={q} response={response} sharedFrom={sharedFrom} />
-        {original?.blanks && (
-          <p className="rounded-lg bg-paper px-3 py-2 text-sm text-muted">
-            Багш зөв болгосон нүд, анх бичсэн нь:{" "}
-            {Object.entries(original.blanks)
-              .filter(([k, v]) => response.blanks?.[k] !== v)
-              .map(([k, v]) => `${k}: «${v}»`)
-              .join(", ")}
-          </p>
-        )}
         {q.keyText && (
           <details className="rounded-lg bg-good-tint/60 px-3 py-2">
             <summary className="cursor-pointer text-sm font-semibold text-good">Жишиг хариулт</summary>

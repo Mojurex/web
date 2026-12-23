@@ -13,7 +13,8 @@
     "db:seed": "tsx --env-file-if-exists=.env.local scripts/seed.mts",
     "db:local": "pglite-server --db=.pglite --port=5433 --max-connections=4",
     "predev": "node scripts/copy-vendor.mjs",
-    "prebuild": "node scripts/copy-vendor.mjs"
+    "prebuild": "node scripts/copy-vendor.mjs",
+    "db:backfill-grades": "tsx --env-file-if-exists=.env.local scripts/backfill-grades.mts"
   },
   "dependencies": {
     "@codemirror/lang-css": "^6.3.1",

@@ -136,7 +136,6 @@ export default async function AttemptPage({
             options: q.type === "mcq" ? q.payload.options : [],
             answer: q.answer_key.answer ?? "",
             choice: answers.get(q.id)?.response.choice ?? null,
-            original: answers.get(q.id)?.original_response?.choice ?? null,
             score: padScores(q, answers.get(q.id)?.item_scores)[0],
           }))}
         />
@@ -168,7 +167,6 @@ export default async function AttemptPage({
                     offline: q.type === "task" && !isOnlineTask(q),
                   }}
                   response={answers.get(owner.id)?.response ?? {}}
-                  original={answers.get(owner.id)?.original_response ?? null}
                   sharedFrom={sharedFrom}
                   initialScores={
                     grader === 1
