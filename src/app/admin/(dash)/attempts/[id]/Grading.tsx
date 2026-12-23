@@ -27,7 +27,8 @@ function useGradeSaver(attemptId: string, questionId: string, grader: 1 | 2 = 1)
       try {
         const res = await saveGrade(attemptId, questionId, scores, comment, grader);
         setStatus(res.error ? "error" : "saved");
-        setError(res.error ?? "");
+        // Алдаа, эсвэл «зөв хариултад нэмлээ» гэх мэт нэмэлт мэдээлэл.
+        setError(res.error ?? (res.ok && res.ok !== "Хадгалагдлаа." ? res.ok : ""));
       } catch {
         setStatus("error");
         setError("Хадгалж чадсангүй. Интернэтээ шалгана уу.");
@@ -41,7 +42,7 @@ function StatusText({ status, error }: { status: Status; error: string }) {
   if (status === "idle") return null;
   return (
     <span aria-live="polite" className={`text-sm ${status === "error" ? "text-bad" : "text-muted"}`}>
-      {status === "saving" ? "Хадгалж байна…" : status === "saved" ? "Хадгалагдсан" : error}
+      {status === "saving" ? "Хадгалж байна…" : status === "saved" ? error || "Хадгалагдсан" : error}
     </span>
   );
 }
@@ -108,8 +109,18 @@ type McqRow = {
   options: [string, string][];
   answer: string;
   choice: string | null;
+  /** Багш зөв болгохоос өмнө сурагчийн сонгосон нь. */
+  original: string | null;
   score: number | null;
 };
+
+/** Багшийн оноогоор: түлхүүрээс өөр сонголтод оноо өгсөн бол ч зөв/дутуу гэж харуулна. */
+function verdict(score: number | null, points: number): "good" | "partial" | "bad" | "none" {
+  if (score === null) return "none";
+  if (score >= points) return "good";
+  return score > 0 ? "partial" : "bad";
+}
+const verdictClass = { good: "bg-good-tint text-good", partial: "bg-warn-tint text-warn", bad: "bg-bad-tint text-bad", none: "bg-paper text-muted" };
 
 export function McqTable({ attemptId, rows }: { attemptId: string; rows: McqRow[] }) {
   const total = rows.reduce((s, r) => s + (r.score ?? 0), 0);
@@ -118,7 +129,9 @@ export function McqTable({ attemptId, rows }: { attemptId: string; rows: McqRow[
     <details className="rounded-xl border border-line bg-surface">
       <summary className="cursor-pointer px-4 py-3">
         <span className="font-semibold">
-          {rows.filter((r) => r.choice === r.answer).length}/{rows.length} зөв
+          {rows.filter((r) => verdict(r.score, r.points) === "good").length}/{rows.length} зөв
+          {rows.some((r) => verdict(r.score, r.points) === "partial") &&
+            `, ${rows.filter((r) => verdict(r.score, r.points) === "partial").length} дутуу`}
         </span>{" "}
         <span className="text-muted">
           · {total}/{max} оноо · автоматаар шалгасан
@@ -128,7 +141,7 @@ export function McqTable({ attemptId, rows }: { attemptId: string; rows: McqRow[
             <span
               key={r.id}
               className={`grid h-8 min-w-8 place-items-center rounded-full px-1.5 text-xs font-bold ${
-                r.choice === r.answer ? "bg-good-tint text-good" : r.choice ? "bg-bad-tint text-bad" : "bg-paper text-muted"
+                r.choice ? verdictClass[verdict(r.score, r.points)] : verdictClass.none
               }`}
               title={`${r.number}: ${r.choice ?? "хариулаагүй"}`}
             >
@@ -158,9 +171,18 @@ function McqLine({ attemptId, row }: { attemptId: string; row: McqRow }) {
         <Markdown source={row.prompt} />
         <p>
           Сонгосон:{" "}
-          <b className={row.choice === row.answer ? "text-good" : "text-bad"}>
+          <b className={{ good: "text-good", partial: "text-warn", bad: "text-bad", none: "text-muted" }[verdict(score, row.points)]}>
             {row.choice ? `${row.choice} — ${chosen}` : "хариулаагүй"}
           </b>
+          {row.original && row.original !== row.choice && (
+            <span className="text-muted">
+              {" "}
+              (анх сонгосон: {row.original} — {row.options.find(([k]) => k === row.original)?.[1]}; багш зөв болгосон)
+            </span>
+          )}
+          {row.choice && row.choice !== row.answer && (score ?? 0) > 0 && (
+            <span className="text-warn"> (дутуу, багш оноо өгсөн)</span>
+          )}
           {row.choice !== row.answer && (
             <>
               {" "}
@@ -234,6 +256,7 @@ export function GradeCard({
   attemptId,
   question: q,
   response,
+  original,
   sharedFrom,
   initialScores,
   initialComment,
@@ -243,6 +266,7 @@ export function GradeCard({
   attemptId: string;
   question: GradeQuestion;
   response: AnswerResponse;
+  original: AnswerResponse | null;
   sharedFrom: string | null;
   /** Энэ багшийн оноо. 2-р багшид автомат мөр нь 1-р багшийнхаас ирнэ. */
   initialScores: (number | null)[];
@@ -290,6 +314,15 @@ export function GradeCard({
         </div>
         <Markdown source={q.prompt} blanks={response.blanks ?? {}} marks={marks} />
         <StudentAnswer q={q} response={response} sharedFrom={sharedFrom} />
+        {original?.blanks && (
+          <p className="rounded-lg bg-paper px-3 py-2 text-sm text-muted">
+            Багш зөв болгосон нүд, анх бичсэн нь:{" "}
+            {Object.entries(original.blanks)
+              .filter(([k, v]) => response.blanks?.[k] !== v)
+              .map(([k, v]) => `${k}: «${v}»`)
+              .join(", ")}
+          </p>
+        )}
         {q.keyText && (
           <details className="rounded-lg bg-good-tint/60 px-3 py-2">
             <summary className="cursor-pointer text-sm font-semibold text-good">Жишиг хариулт</summary>

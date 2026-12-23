@@ -1,4 +1,4 @@
-import type { RubricItem, TypingSpec } from "@/content/types";
+import type { AcceptedAnswer, RubricItem, TypingSpec } from "@/content/types";
 import { levelScore, typingStats, type TypingResponse } from "./typing";
 
 export type QuestionType = "mcq" | "open" | "task";
@@ -6,7 +6,7 @@ export type QuestionType = "mcq" | "open" | "task";
 export type Gradable = {
   type: QuestionType;
   points: number;
-  answer_key: { answer?: string };
+  answer_key: { answer?: string; accepted?: { choice: string; points: number }[] };
   rubric: RubricItem[];
   /** Даалгаврын payload; шивэх дасгалын текстийг эндээс авна. */
   payload?: unknown;
@@ -51,9 +51,19 @@ export function matches(answer: string | undefined, accept: string[]): boolean {
  * Рубрикийн мөр бүрийн автомат оноо. null = багш шалгана.
  * mcq бол ганц мөртэй (асуултын бүтэн оноо).
  */
+/** Багшийн хүлээн зөвшөөрсөн хариултын оноо (байхгүй бол null). */
+function acceptedPoints(answer: string | undefined, accepted: AcceptedAnswer[] | undefined): number | null {
+  if (!answer?.trim() || !accepted?.length) return null;
+  const got = normalize(answer).replace(/ /g, "");
+  return accepted.find((a) => normalize(a.text).replace(/ /g, "") === got)?.points ?? null;
+}
+
 export function autoScore(q: Gradable, response: Response | undefined): (number | null)[] {
   if (q.type === "mcq") {
-    return [response?.choice && response.choice === q.answer_key.answer ? q.points : 0];
+    const c = response?.choice;
+    if (!c) return [0];
+    if (c === q.answer_key.answer) return [q.points];
+    return [q.answer_key.accepted?.find((a) => a.choice === c)?.points ?? 0];
   }
   const spec = (q.payload as { typing?: TypingSpec | null } | undefined)?.typing;
   const t = response?.typing;
@@ -62,9 +72,63 @@ export function autoScore(q: Gradable, response: Response | undefined): (number 
     if (item.typing && stats) {
       return levelScore(item.typing.metric === "wpm" ? stats.wpm : stats.accuracy, item.typing.levels, stats.chars > 0);
     }
-    if (item.blank && item.accept) return matches(response?.blanks?.[item.blank], item.accept) ? item.points : 0;
+    if (item.blank && item.accept) {
+      const answer = response?.blanks?.[item.blank];
+      return matches(answer, item.accept) ? item.points : (acceptedPoints(answer, item.accepted) ?? 0);
+    }
     return null;
   });
+}
+
+export type Learned = {
+  answer_key: Gradable["answer_key"];
+  rubric: RubricItem[];
+  /** Шинээр хүлээн зөвшөөрсөн (эсвэл оноо нь өөрчлөгдсөн) мөрүүдийн индекс. */
+  added: number[];
+  /** Багш 0 өгч хассан мөрүүдийн индекс. */
+  removed: number[];
+};
+
+/**
+ * Багшийн өгсөн оноогоор автомат шалгадаг мөрүүдийн «хүлээн зөвшөөрсөн хариулт»-ыг шинэчилнэ.
+ * Түлхүүртэй таарахгүй хариултад оноо өгвөл тэр хариултыг тухайн оноотой нь нэмнэ,
+ * 0 өгвөл (өмнө нэмэгдсэн бол) хасна. Түлхүүртэй таарсан, хоосон хариултыг хөндөхгүй.
+ */
+export function learnAccepted(q: Gradable, response: Response | undefined, scores: (number | null)[]): Learned {
+  const out: Learned = { answer_key: { ...q.answer_key }, rubric: q.rubric.map((r) => ({ ...r })), added: [], removed: [] };
+  const upsert = <T,>(list: T[] | undefined, same: (x: T) => boolean, item: T | null): T[] | undefined => {
+    const rest = (list ?? []).filter((x) => !same(x));
+    const next = item ? [...rest, item] : rest;
+    return next.length ? next : undefined;
+  };
+
+  if (q.type === "mcq") {
+    const c = response?.choice;
+    const s = scores[0];
+    if (!c || c === q.answer_key.answer || s === null || s === undefined) return out;
+    const before = q.answer_key.accepted?.find((a) => a.choice === c)?.points ?? 0;
+    if (s === before) return out;
+    out.answer_key.accepted = upsert(q.answer_key.accepted, (a) => a.choice === c, s > 0 ? { choice: c, points: s } : null);
+    (s > 0 ? out.added : out.removed).push(0);
+    return out;
+  }
+
+  q.rubric.forEach((item, i) => {
+    if (!item.blank || !item.accept) return;
+    const answer = response?.blanks?.[item.blank]?.trim();
+    const s = scores[i];
+    if (!answer || matches(answer, item.accept) || s === null || s === undefined) return;
+    const before = acceptedPoints(answer, item.accepted) ?? 0;
+    if (s === before) return;
+    const key = normalize(answer).replace(/ /g, "");
+    out.rubric[i].accepted = upsert(
+      item.accepted,
+      (a) => normalize(a.text).replace(/ /g, "") === key,
+      s > 0 ? { text: answer, points: s } : null,
+    );
+    (s > 0 ? out.added : out.removed).push(i);
+  });
+  return out;
 }
 
 export type ScoreSummary = { score: number; graded: boolean };
@@ -79,4 +143,27 @@ export function summarize(itemScores: (number | null)[] | null | undefined, item
 /** Рубрикийн мөрийн тоо. mcq-д 1. */
 export function itemCount(q: Pick<Gradable, "type" | "rubric">): number {
   return q.type === "mcq" ? 1 : q.rubric.length;
+}
+
+/**
+ * Багшийн оноонд таарсан хариулт: бүтэн оноо авсан мөрийн хариултыг зөв хариултаар солино
+ * (сонгох асуултад зөв сонголт, нүдэнд түлхүүрийн эхний хувилбар). Аль хэдийн зөв, хоосон
+ * эсвэл бүтэн биш оноотой мөрийг хөндөхгүй. original: сурагчийн анх бичсэн хариулт.
+ */
+export function correctedResponse<R extends Response>(q: Gradable, original: R, scores: (number | null)[]): R {
+  if (q.type === "mcq") {
+    const s = scores[0];
+    const key = q.answer_key.answer;
+    if (!key || !original.choice || original.choice === key || s === null || s === undefined || s < q.points) return original;
+    return { ...original, choice: key };
+  }
+  let blanks = original.blanks;
+  q.rubric.forEach((item, i) => {
+    const s = scores[i];
+    if (!item.blank || !item.accept?.length || s === null || s === undefined || s < item.points) return;
+    const answer = original.blanks?.[item.blank];
+    if (!answer?.trim() || matches(answer, item.accept)) return;
+    blanks = { ...blanks, [item.blank]: item.accept[0].replace(/^~/, "") };
+  });
+  return blanks === original.blanks ? original : { ...original, blanks };
 }

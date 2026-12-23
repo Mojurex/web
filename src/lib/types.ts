@@ -57,7 +57,8 @@ export type PublicQuestion =
 export type TaskRubricItem = RubricItem & { part?: string };
 
 export type Question = PublicQuestion & {
-  answer_key: { answer?: string; key?: string };
+  /** accepted: сонгох асуултад багш оноо өгч хүлээн зөвшөөрсөн бусад сонголт. */
+  answer_key: { answer?: string; key?: string; accepted?: { choice: string; points: number }[] };
   rubric: TaskRubricItem[];
 };
 
@@ -120,6 +121,8 @@ export type AnswerRow = {
   item_scores: (number | null)[] | null;
   /** 2-р багшийн оноо. Автомат (blank) мөр, mcq-д ашиглахгүй. */
   item_scores_2: (number | null)[] | null;
+  /** Багш оноо өгч хариултыг зөв хариулт болгосон бол сурагчийн анх бичсэн хариулт. */
+  original_response: AnswerResponse | null;
   comment: string;
   updated_at: Date;
 };

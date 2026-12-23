@@ -5,10 +5,11 @@ import { newAccessCode } from "@/lib/content-to-db";
 import { padScores, requireTeacher } from "@/lib/admin";
 import { sql } from "@/lib/db";
 import { endAttempt } from "@/lib/exam";
+import { autoScore, correctedResponse, learnAccepted } from "@/lib/grading";
 import { hashPassword, verifyPassword } from "@/lib/password";
 import { validItemScore } from "@/lib/scoring";
 import { clearTeacherSession, setTeacherSession } from "@/lib/session";
-import type { Attempt, Question, TaskRubricItem } from "@/lib/types";
+import type { AnswerResponse, Attempt, Question, TaskRubricItem } from "@/lib/types";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
@@ -192,13 +193,85 @@ export async function saveGrade(
     revalidatePath("/admin", "layout");
     return { ok: "Хадгалагдлаа." };
   }
-  await sql`
+  const [row] = await sql<AnswerState[]>`
     insert into answers (attempt_id, question_id, item_scores, comment)
     values (${attemptId}, ${questionId}, ${sql.json(padded)}, ${comment.slice(0, 2000)})
     on conflict (attempt_id, question_id)
-    do update set item_scores = excluded.item_scores, comment = excluded.comment`;
+    do update set item_scores = excluded.item_scores, comment = excluded.comment
+    returning attempt_id, response, original_response, item_scores`;
+  // Сурагчийн анх бичсэнээр (өмнө зассан бол original_response) тооцно.
+  const learned = await learnFromGrade(q, attemptId, row.original_response ?? row.response, padded);
+  await applyCorrections(q, [row]);
   revalidatePath("/admin", "layout");
-  return { ok: "Хадгалагдлаа." };
+  return { ok: learned ? `Хадгалагдлаа. ${learned}` : "Хадгалагдлаа." };
+}
+
+type AnswerState = {
+  attempt_id: string;
+  response: AnswerResponse;
+  original_response: AnswerResponse | null;
+  item_scores: (number | null)[];
+};
+
+/**
+ * Багшийн оноонд таарсан хариулт болгоно: бүтэн оноо авсан мөрийн хариулт зөв хариулт болж
+ * солигдож, анх бичсэн нь original_response-д үлдэнэ. Оноо буурвал анхны хариулт сэргэнэ.
+ * Шалгалтаа дуусгасан сурагчдад л (шалгалтын үеэр автомат хадгалалттай зөрчилдөхгүйн тулд).
+ */
+async function applyCorrections(q: Question, rows: AnswerState[]) {
+  const updates = rows.flatMap((r): { attempt_id: string; response: AnswerResponse; original_response: AnswerResponse | null }[] => {
+    const base = r.original_response ?? r.response;
+    const fixed = correctedResponse(q, base, r.item_scores);
+    if (fixed !== base) return [{ attempt_id: r.attempt_id, response: fixed, original_response: base }];
+    return r.original_response ? [{ attempt_id: r.attempt_id, response: base, original_response: null }] : [];
+  });
+  if (!updates.length) return;
+  await sql`
+    update answers x set response = u.response, original_response = u.original_response
+    from jsonb_to_recordset(${sql.json(updates as never)}) as u(attempt_id uuid, response jsonb, original_response jsonb)
+    where x.question_id = ${q.id} and x.attempt_id = u.attempt_id
+      and exists (select 1 from attempts a where a.id = x.attempt_id and a.section = 'done')`;
+}
+
+/**
+ * Багш түлхүүрээс өөр хариултад оноо өгвөл түүнийг асуултын «хүлээн зөвшөөрсөн хариулт»-д
+ * нэмж, ижил хариулттай бусад сурагчдын 0 оноог тэр оноо хүртэл өсгөнө (хэзээ ч бууруулахгүй),
+ * тэдний хариултыг ч оноонд таарсан хариулт болгоно. Багш 0 болговол жагсаалтаас хасна.
+ * Тайлбар мессеж буцаана (өөрчлөлтгүй бол null).
+ */
+async function learnFromGrade(q: Question, attemptId: string, response: AnswerResponse, scores: (number | null)[]) {
+  const l = learnAccepted(q, response, scores);
+  if (!l.added.length && !l.removed.length) return null;
+  await sql`
+    update questions set answer_key = ${sql.json(l.answer_key as never)}, rubric = ${sql.json(l.rubric as never)}
+    where id = ${q.id}`;
+  if (!l.added.length) return "Энэ хариултыг хүлээн зөвшөөрсөн хариултаас хаслаа.";
+
+  const updated = { ...q, answer_key: l.answer_key, rubric: l.rubric } as Question;
+  const others = await sql<AnswerState[]>`
+    select attempt_id, response, original_response, item_scores from answers
+    where question_id = ${q.id} and attempt_id <> ${attemptId} and item_scores is not null`;
+  const raised = others.flatMap((o) => {
+    const auto = autoScore(updated, o.original_response ?? o.response);
+    const next = [...o.item_scores];
+    let changed = false;
+    for (const i of l.added) {
+      if (next[i] === 0 && (auto[i] ?? 0) > 0) {
+        next[i] = auto[i];
+        changed = true;
+      }
+    }
+    return changed ? [{ ...o, item_scores: next }] : [];
+  });
+  if (raised.length) {
+    await sql`
+      update answers x set item_scores = r.item_scores
+      from jsonb_to_recordset(${sql.json(raised.map((r) => ({ attempt_id: r.attempt_id, item_scores: r.item_scores })) as never)})
+        as r(attempt_id uuid, item_scores jsonb)
+      where x.question_id = ${q.id} and x.attempt_id = r.attempt_id`;
+    await applyCorrections(updated, raised);
+  }
+  return `Энэ хариултыг зөв хариултад нэмлээ${raised.length ? `, ижил хариулттай ${raised.length} сурагчийн оноо нэмэгдлээ` : ""}.`;
 }
 
 // ── Асуулт засах ────────────────────────────────────────────────────
@@ -259,9 +332,16 @@ export async function saveQuestion(d: QuestionDraft): Promise<FormState & { id?:
   if (error) return { error };
   const payload =
     d.type === "mcq" ? { options: d.options } : d.type === "open" ? { input: d.input ?? "text" } : (d.task ?? {});
-  const answerKey = d.type === "mcq" ? { answer: d.answer } : { key: d.key ?? "" };
+  const answerKey: Question["answer_key"] = d.type === "mcq" ? { answer: d.answer } : { key: d.key ?? "" };
   const rubric = d.type === "mcq" ? [] : (d.rubric ?? []);
   let id = d.id;
+  if (id && d.type === "mcq") {
+    // Үнэлгээнээс хүлээн зөвшөөрсөн сонголтуудыг хадгална (шинэ зөв хариулт ба устсан сонголтоос бусад).
+    const [old] = await sql<{ answer_key: Question["answer_key"] }[]>`select answer_key from questions where id = ${id}`;
+    const keys = new Set((d.options ?? []).map(([k]) => k));
+    const kept = old?.answer_key.accepted?.filter((a) => a.choice !== d.answer && keys.has(a.choice));
+    if (kept?.length) answerKey.accepted = kept;
+  }
   if (id) {
     await sql`
       update questions set number = ${d.number.trim()}, points = ${d.points}, prompt = ${d.prompt},

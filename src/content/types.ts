@@ -13,9 +13,16 @@ export type RubricItem = {
    * хасах тэмдгийг ялгахгүй). "~" -ээр эхэлбэл доторх бүх үг агуулагдсан эсэхийг шалгана.
    */
   accept?: string[];
+  /**
+   * Багш үнэлэхдээ оноо өгч хүлээн зөвшөөрсөн бусад хариултууд (бүтэн эсвэл хагас оноотой).
+   * Ижил хариулт бичсэн сурагч энэ оноог автоматаар авна. Апп өөрөө нэмдэг.
+   */
+  accepted?: AcceptedAnswer[];
   /** Шивэх дасгалын хурд (үг/мин) эсвэл нарийвчлал (%)-аар шатлан автоматаар өгнө. */
   typing?: { metric: "wpm" | "accuracy"; levels: [min: number, points: number][] };
 };
+
+export type AcceptedAnswer = { text: string; points: number };
 
 export type ResponseInput =
   | "text"

@@ -136,6 +136,32 @@ alter table answers enable row level security;
 
 -- Supabase Table Editor-т унших зориулалттай: хариулт бүрийг асуулт, сурагч, оноотой нь.
 -- Апп үүнийг ашигладаггүй. security_invoker: RLS хэрэглэгдэх тул anon/authenticated юу ч харахгүй.
+-- Багш оноо өгөхөд хариулт оноонд таарсан зөв хариулт болж солигдоно (correctedResponse);
+-- сурагчийн анх бичсэн хариулт энд хадгалагдана. null = солигдоогүй.
+alter table answers add column if not exists original_response jsonb;
+
+-- Хариултыг уншигдахуйц текст болгоно (answers_view-д).
+create or replace function public.format_response(q_type text, payload jsonb, r jsonb) returns text
+language sql immutable set search_path = '' as $$
+  select case
+    when r is null then null
+    when q_type = 'mcq' then
+      (r->>'choice') || coalesce('. ' || (
+        select o->>1 from jsonb_array_elements(payload->'options') o where o->>0 = r->>'choice'
+      ), '')
+    else nullif(concat_ws(E'\n',
+      r->>'text',
+      (select string_agg(k || ': ' || v, '; ' order by k) from jsonb_each_text(r->'blanks') b(k, v)),
+      (select string_agg(n->>'text', ' → ') from jsonb_array_elements(
+        case when jsonb_typeof(r->'flowchart') = 'array' then r->'flowchart' else '[]' end) n),
+      (select string_agg('== ' || k || E' ==\n' || v, E'\n' order by k) from jsonb_each_text(r->'files') f(k, v)),
+      r->>'notes',
+      r->'typing'->>'typed',
+      case when r ? 'drawing' then '(зураг)' end
+    ), '')
+  end
+$$;
+
 drop view if exists answers_view;
 create view answers_view with (security_invoker = true) as
 select
@@ -148,27 +174,27 @@ select
   q.section                                               as "хэсэг",
   q.number                                                as "асуулт_№",
   q.prompt                                                as "асуулт",
-  case
-    when q.type = 'mcq' then
-      (x.response->>'choice') || coalesce('. ' || (
-        select o->>1 from jsonb_array_elements(q.payload->'options') o where o->>0 = x.response->>'choice'
-      ), '')
-    else nullif(concat_ws(E'\n',
-      x.response->>'text',
-      (select string_agg(k || ': ' || v, '; ' order by k) from jsonb_each_text(x.response->'blanks') b(k, v)),
-      (select string_agg(n->>'text', ' → ') from jsonb_array_elements(
-        case when jsonb_typeof(x.response->'flowchart') = 'array' then x.response->'flowchart' else '[]' end) n),
-      (select string_agg('== ' || k || E' ==\n' || v, E'\n' order by k) from jsonb_each_text(x.response->'files') f(k, v)),
-      x.response->>'notes',
-      x.response->'typing'->>'typed',
-      case when x.response ? 'drawing' then '(зураг)' end
-    ), '')
-  end                                                     as "сурагчийн_хариулт",
+  public.format_response(q.type, q.payload, x.response)  as "сурагчийн_хариулт",
+  -- Багш оноо өгч зөв хариулт болгосон бол сурагчийн анх бичсэн нь.
+  public.format_response(q.type, q.payload, x.original_response) as "анхны_хариулт",
   case q.type when 'mcq' then q.answer_key->>'answer' else q.answer_key->>'key' end as "зөв_хариулт",
-  (select sum((s)::numeric) from jsonb_array_elements_text(
-    case when jsonb_typeof(x.item_scores) = 'array' then x.item_scores else '[]' end) s
-    where s <> 'null')                                    as "оноо",
+  -- Багшийн оноогоор: түлхүүртэй таараагүй ч багш бүтэн/хагас оноо өгсөн бол зөв гэж тооцно.
+  -- Оноо авсан л бол шууд: бүтэн бол «Зөв», хэсэгчлэн бол «Дутуу» (зарим мөр шалгагдаагүй ч).
+  case
+    when sc.score >= q.points then 'Зөв'
+    when sc.score > 0 then 'Дутуу'
+    when sc.items = 0 or sc.ungraded then 'Шалгаагүй'
+    else 'Буруу'
+  end                                                     as "үнэлгээ",
+  sc.score                                                as "оноо",
   q.points                                                as "дээд_оноо",
+  -- Багш оноо өгч хүлээн зөвшөөрсөн бусад хариулт (дараагийн сурагчид автоматаар тэр оноог авна).
+  nullif(concat_ws('; ',
+    (select string_agg(a->>'choice' || ' (' || (a->>'points') || ' оноо)', '; ')
+       from jsonb_array_elements(coalesce(q.answer_key->'accepted', '[]')) a),
+    (select string_agg(a->>'text' || ' (' || (a->>'points') || ' оноо)', '; ')
+       from jsonb_array_elements(q.rubric) r, jsonb_array_elements(coalesce(r->'accepted', '[]')) a)
+  ), '')                                                  as "хүлээн_зөвшөөрсөн",
   x.item_scores                                           as "шалгуурын_оноо",
   x.comment                                               as "тайлбар",
   x.updated_at                                            as "хадгалсан",
@@ -176,7 +202,11 @@ select
   x.question_id
 from answers x
 join questions q on q.id = x.question_id
-join exams e on e.id = q.exam_id;
+join exams e on e.id = q.exam_id
+cross join lateral (
+  select count(*)::int items, coalesce(bool_or(v is null), false) ungraded, sum(v::numeric) score
+  from jsonb_array_elements_text(case when jsonb_typeof(x.item_scores) = 'array' then x.item_scores else '[]' end) v
+) sc;
 do $$ begin
   if exists (select 1 from pg_roles where rolname = 'anon') then
     revoke all on answers_view from anon, authenticated;

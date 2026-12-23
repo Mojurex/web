@@ -55,8 +55,13 @@ if (r >= 0) {
           where grade = ${grade} and variant = ${variant} and term = ${term} and subject = ${subject} returning id, access_code`;
         if (!exam) return;
         const rows = questionRows(g.variants[variant]).filter((q) => !only || q.section === only);
-        const existing = await tx<{ id: string; section: string; number: string; items: number; answers: number }[]>`
-          select q.id, q.section, q.number,
+        type Old = {
+          id: string; section: string; number: string; items: number; answers: number;
+          answer_key: { accepted?: { choice: string; points: number }[] };
+          rubric: { blank?: string; accepted?: { text: string; points: number }[] }[];
+        };
+        const existing = await tx<Old[]>`
+          select q.id, q.section, q.number, q.answer_key, q.rubric,
             (case when q.type = 'mcq' then 1 else jsonb_array_length(q.rubric) end)::int items,
             (select count(*)::int from answers a where a.question_id = q.id) answers
           from questions q where q.exam_id = ${exam.id} ${only ? tx`and q.section = ${only}` : tx``}`;
@@ -74,13 +79,21 @@ if (r >= 0) {
 
         for (const e of existing) if (!match(e)) await tx`delete from questions where id = ${e.id}`;
         for (const q of rows) {
+          const old = existing.find((e) => e.section === q.section && e.number === q.number);
+          // Багшийн үнэлгээнээс хүлээн зөвшөөрсөн хариултуудыг агуулга шинэчлэхэд ч хадгална.
+          const answerKey: Record<string, unknown> = { ...q.answer_key };
+          const accepted = old?.answer_key?.accepted?.filter((a) => a.choice !== q.answer_key.answer);
+          if (q.type === "mcq" && accepted?.length) answerKey.accepted = accepted;
+          const rubric = q.rubric.map((r, i) => {
+            const was = old?.rubric?.[i];
+            return r.blank && was?.blank === r.blank && was.accepted?.length ? { ...r, accepted: was.accepted } : r;
+          });
           const values = {
             ...q,
             payload: tx.json(q.payload as never),
-            answer_key: tx.json(q.answer_key as never),
-            rubric: tx.json(q.rubric as never),
+            answer_key: tx.json(answerKey as never),
+            rubric: tx.json(rubric as never),
           };
-          const old = existing.find((e) => e.section === q.section && e.number === q.number);
           if (old) await tx`update questions set ${tx(values)} where id = ${old.id}`;
           else await tx`insert into questions ${tx({ ...values, exam_id: exam.id })}`;
         }
