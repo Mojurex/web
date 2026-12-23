@@ -133,3 +133,52 @@ alter table exams enable row level security;
 alter table questions enable row level security;
 alter table attempts enable row level security;
 alter table answers enable row level security;
+
+-- Supabase Table Editor-т унших зориулалттай: хариулт бүрийг асуулт, сурагч, оноотой нь.
+-- Апп үүнийг ашигладаггүй. security_invoker: RLS хэрэглэгдэх тул anon/authenticated юу ч харахгүй.
+drop view if exists answers_view;
+create view answers_view with (security_invoker = true) as
+select
+  x.class_name                                            as "анги",
+  x.student_name                                          as "сурагч",
+  e.grade                                                 as "анги_түвшин",
+  e.variant                                               as "хувилбар",
+  e.term                                                  as "хөндлөнгийн",
+  e.subject                                               as "хичээл",
+  q.section                                               as "хэсэг",
+  q.number                                                as "асуулт_№",
+  q.prompt                                                as "асуулт",
+  case
+    when q.type = 'mcq' then
+      (x.response->>'choice') || coalesce('. ' || (
+        select o->>1 from jsonb_array_elements(q.payload->'options') o where o->>0 = x.response->>'choice'
+      ), '')
+    else nullif(concat_ws(E'\n',
+      x.response->>'text',
+      (select string_agg(k || ': ' || v, '; ' order by k) from jsonb_each_text(x.response->'blanks') b(k, v)),
+      (select string_agg(n->>'text', ' → ') from jsonb_array_elements(
+        case when jsonb_typeof(x.response->'flowchart') = 'array' then x.response->'flowchart' else '[]' end) n),
+      (select string_agg('== ' || k || E' ==\n' || v, E'\n' order by k) from jsonb_each_text(x.response->'files') f(k, v)),
+      x.response->>'notes',
+      x.response->'typing'->>'typed',
+      case when x.response ? 'drawing' then '(зураг)' end
+    ), '')
+  end                                                     as "сурагчийн_хариулт",
+  case q.type when 'mcq' then q.answer_key->>'answer' else q.answer_key->>'key' end as "зөв_хариулт",
+  (select sum((s)::numeric) from jsonb_array_elements_text(
+    case when jsonb_typeof(x.item_scores) = 'array' then x.item_scores else '[]' end) s
+    where s <> 'null')                                    as "оноо",
+  q.points                                                as "дээд_оноо",
+  x.item_scores                                           as "шалгуурын_оноо",
+  x.comment                                               as "тайлбар",
+  x.updated_at                                            as "хадгалсан",
+  x.attempt_id,
+  x.question_id
+from answers x
+join questions q on q.id = x.question_id
+join exams e on e.id = q.exam_id;
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'anon') then
+    revoke all on answers_view from anon, authenticated;
+  end if;
+end $$;
