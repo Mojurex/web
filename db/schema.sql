@@ -89,14 +89,18 @@ alter table attempts add column if not exists class_name text not null default '
 -- 2-р багшийн бие даасан үнэлгээ (item_scores-тэй ижил бүтэцтэй). Албан ёсны оноо нь item_scores (1-р багш).
 alter table answers add column if not exists item_scores_2 jsonb;
 
--- Supabase Table Editor дээр answers-ийг ангиар шүүхэд: оролдлогын class_name-ийн хуулбар.
--- Апп үүнийг уншдаггүй; trigger-үүд attempts-тэй ижил байлгана.
+-- Supabase Table Editor дээр answers-ийг анги, сурагчийн нэрээр шүүхэд: оролдлогын
+-- class_name, student_name-ийн хуулбар. Апп үүнийг уншдаггүй; trigger-үүд attempts-тэй ижил байлгана.
 alter table answers add column if not exists class_name text not null default '';
+alter table answers add column if not exists student_name text not null default '';
 
 create or replace function public.answers_set_class() returns trigger
 language plpgsql set search_path = '' as $$
 begin
-  new.class_name := coalesce((select a.class_name from public.attempts a where a.id = new.attempt_id), '');
+  select a.class_name, a.student_name into new.class_name, new.student_name
+    from public.attempts a where a.id = new.attempt_id;
+  new.class_name := coalesce(new.class_name, '');
+  new.student_name := coalesce(new.student_name, '');
   return new;
 end;
 $$;
@@ -107,21 +111,22 @@ create trigger answers_set_class before insert on answers
 create or replace function public.attempts_sync_class() returns trigger
 language plpgsql set search_path = '' as $$
 begin
-  update public.answers set class_name = new.class_name where attempt_id = new.id;
+  update public.answers set class_name = new.class_name, student_name = new.student_name where attempt_id = new.id;
   return null;
 end;
 $$;
 drop trigger if exists attempts_sync_class on attempts;
-create trigger attempts_sync_class after update of class_name on attempts
-  for each row when (old.class_name is distinct from new.class_name)
+create trigger attempts_sync_class after update of class_name, student_name on attempts
+  for each row when (old.class_name is distinct from new.class_name or old.student_name is distinct from new.student_name)
   execute function public.attempts_sync_class();
 
 revoke execute on function public.answers_set_class(), public.attempts_sync_class() from public;
 
 -- Өмнөх хариултуудыг нөхөж бөглөнө (дахин ажиллуулахад зөвхөн зөрүүтэйг).
-update answers x set class_name = a.class_name
-  from attempts a where a.id = x.attempt_id and x.class_name <> a.class_name;
+update answers x set class_name = a.class_name, student_name = a.student_name
+  from attempts a where a.id = x.attempt_id and (x.class_name <> a.class_name or x.student_name <> a.student_name);
 create index if not exists answers_class_idx on answers (class_name);
+create index if not exists answers_student_idx on answers (student_name);
 
 alter table teachers enable row level security;
 alter table exams enable row level security;
