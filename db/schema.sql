@@ -89,6 +89,40 @@ alter table attempts add column if not exists class_name text not null default '
 -- 2-р багшийн бие даасан үнэлгээ (item_scores-тэй ижил бүтэцтэй). Албан ёсны оноо нь item_scores (1-р багш).
 alter table answers add column if not exists item_scores_2 jsonb;
 
+-- Supabase Table Editor дээр answers-ийг ангиар шүүхэд: оролдлогын class_name-ийн хуулбар.
+-- Апп үүнийг уншдаггүй; trigger-үүд attempts-тэй ижил байлгана.
+alter table answers add column if not exists class_name text not null default '';
+
+create or replace function public.answers_set_class() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  new.class_name := coalesce((select a.class_name from public.attempts a where a.id = new.attempt_id), '');
+  return new;
+end;
+$$;
+drop trigger if exists answers_set_class on answers;
+create trigger answers_set_class before insert on answers
+  for each row execute function public.answers_set_class();
+
+create or replace function public.attempts_sync_class() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  update public.answers set class_name = new.class_name where attempt_id = new.id;
+  return null;
+end;
+$$;
+drop trigger if exists attempts_sync_class on attempts;
+create trigger attempts_sync_class after update of class_name on attempts
+  for each row when (old.class_name is distinct from new.class_name)
+  execute function public.attempts_sync_class();
+
+revoke execute on function public.answers_set_class(), public.attempts_sync_class() from public;
+
+-- Өмнөх хариултуудыг нөхөж бөглөнө (дахин ажиллуулахад зөвхөн зөрүүтэйг).
+update answers x set class_name = a.class_name
+  from attempts a where a.id = x.attempt_id and x.class_name <> a.class_name;
+create index if not exists answers_class_idx on answers (class_name);
+
 alter table teachers enable row level security;
 alter table exams enable row level security;
 alter table questions enable row level security;
