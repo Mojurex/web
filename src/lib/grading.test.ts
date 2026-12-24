@@ -147,6 +147,40 @@ describe("багшийн оноонд таарсан хариулт", () => {
     expect(correctedResponse(open, r, [1, 0, 0])).toBe(r);
   });
 
+  const essay = {
+    type: "open" as const,
+    points: 3,
+    answer_key: { key: "Төгсгөлгүй давталт; [i ← i + 1] нэмнэ" },
+    payload: { input: "text" },
+    rubric: [
+      { label: "тайлбар", points: 1 },
+      { label: "засвар", points: 1 },
+      { label: "гаралт", points: 1, blank: "out", accept: ["3"] },
+    ],
+  };
+
+  it("задгай бичвэр: багшийн шалгадаг бүх мөр бүтэн бол жишиг хариулт болно, хагас бол хэвээр", () => {
+    const r = { text: "давтана, i нэмэх", blanks: { out: "гурав" } };
+    expect(correctedResponse(essay, r, [1, 1, 0])).toEqual({ text: essay.answer_key.key, blanks: { out: "гурав" } });
+    expect(correctedResponse(essay, r, [1, 1, 1])).toEqual({ text: essay.answer_key.key, blanks: { out: "3" } });
+    expect(correctedResponse(essay, r, [1, 0, 0])).toBe(r);
+    expect(correctedResponse(essay, r, [1, null, 0])).toBe(r);
+  });
+
+  it("задгай бичвэр: хоосон, аль хэдийн жишигтэй ижил, блок схем, зургийг хөндөхгүй", () => {
+    expect(correctedResponse(essay, { text: "  " }, [1, 1, 0])).toEqual({ text: "  " });
+    const same = { text: "төгсгөлгүй давталт; [i ← i + 1] нэмнэ " };
+    expect(correctedResponse(essay, same, [1, 1, 0])).toBe(same);
+    const fc = { text: "x" };
+    expect(correctedResponse({ ...essay, payload: { input: "flowchart" } }, fc, [1, 1, 1])).toBe(fc);
+    expect(correctedResponse({ ...essay, payload: { input: "drawing" } }, fc, [1, 1, 1])).toBe(fc);
+  });
+
+  it("задгай код: бүтэн оноотой бол жишиг код болно", () => {
+    const code = { ...essay, payload: { input: { code: "python" } }, rubric: essay.rubric.slice(0, 2) };
+    expect(correctedResponse(code, { text: "print(1)" }, [1, 1])).toEqual({ text: essay.answer_key.key });
+  });
+
   it("аль хэдийн зөв, хоосон нүдийг хөндөхгүй", () => {
     const r = { blanks: { a: "− 30", b: "" } };
     expect(correctedResponse(open, r, [2, 1, 1])).toBe(r);

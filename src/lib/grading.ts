@@ -6,7 +6,7 @@ export type QuestionType = "mcq" | "open" | "task";
 export type Gradable = {
   type: QuestionType;
   points: number;
-  answer_key: { answer?: string; accepted?: { choice: string; points: number }[] };
+  answer_key: { answer?: string; key?: string; accepted?: { choice: string; points: number }[] };
   rubric: RubricItem[];
   /** Даалгаврын payload; шивэх дасгалын текстийг эндээс авна. */
   payload?: unknown;
@@ -15,6 +15,7 @@ export type Gradable = {
 export type Response = {
   choice?: string;
   blanks?: Record<string, string>;
+  text?: string;
   typing?: TypingResponse;
 };
 
@@ -147,8 +148,10 @@ export function itemCount(q: Pick<Gradable, "type" | "rubric">): number {
 
 /**
  * Багшийн оноонд таарсан хариулт: бүтэн оноо авсан мөрийн хариултыг зөв хариултаар солино
- * (сонгох асуултад зөв сонголт, нүдэнд түлхүүрийн эхний хувилбар). Аль хэдийн зөв, хоосон
- * эсвэл бүтэн биш оноотой мөрийг хөндөхгүй. original: сурагчийн анх бичсэн хариулт.
+ * (сонгох асуултад зөв сонголт, нүдэнд түлхүүрийн эхний хувилбар). Задгай даалгаврын бичвэр/код
+ * талбарыг багшийн шалгадаг бүх мөр бүтэн оноотой бол жишиг хариултаар солино (бүх сурагчид
+ * ижил). Аль хэдийн зөв, хоосон эсвэл бүтэн биш оноотой хариултыг, блок схем, зургийг хөндөхгүй.
+ * original: сурагчийн анх бичсэн хариулт.
  */
 export function correctedResponse<R extends Response>(q: Gradable, original: R, scores: (number | null)[]): R {
   if (q.type === "mcq") {
@@ -157,13 +160,31 @@ export function correctedResponse<R extends Response>(q: Gradable, original: R, 
     if (!key || !original.choice || original.choice === key || s === null || s === undefined || s < q.points) return original;
     return { ...original, choice: key };
   }
+  const full = (i: number) => {
+    const s = scores[i];
+    return s !== null && s !== undefined && s >= q.rubric[i].points;
+  };
   let blanks = original.blanks;
   q.rubric.forEach((item, i) => {
-    const s = scores[i];
-    if (!item.blank || !item.accept?.length || s === null || s === undefined || s < item.points) return;
+    if (!item.blank || !item.accept?.length || !full(i)) return;
     const answer = original.blanks?.[item.blank];
     if (!answer?.trim() || matches(answer, item.accept)) return;
     blanks = { ...blanks, [item.blank]: item.accept[0].replace(/^~/, "") };
   });
-  return blanks === original.blanks ? original : { ...original, blanks };
+  let text = original.text;
+  if (q.type === "open" && writesText(q.payload)) {
+    const key = q.answer_key.key?.trim();
+    const manual = q.rubric.flatMap((item, i) => (item.blank || item.typing ? [] : [i]));
+    if (key && original.text?.trim() && manual.length && manual.every(full) && normalize(original.text) !== normalize(key)) {
+      text = key;
+    }
+  }
+  if (blanks === original.blanks && text === original.text) return original;
+  return { ...original, blanks, text };
+}
+
+/** Задгай даалгаврын хариулт бичвэр эсвэл код талбарт бичигддэг эсэх (блок схем, зураг биш). */
+function writesText(payload: unknown): boolean {
+  const input = (payload as { input?: unknown } | undefined)?.input ?? "text";
+  return input === "text" || (typeof input === "object" && input !== null && "code" in input);
 }

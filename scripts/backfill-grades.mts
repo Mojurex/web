@@ -4,12 +4,14 @@
 // Хэрэглээ:
 //   npm run db:backfill-grades            — юу өөрчлөгдөхийг тоолж харуулна (өөрчлөхгүй)
 //   npm run db:backfill-grades -- --apply — өөрчилнө
+//   --only-correct — хүлээн зөвшөөрсөн жагсаалтыг хөндөхгүй, зөвхөн хариултыг засна
 import postgres from "postgres";
 import { autoScore, correctedResponse, learnAccepted } from "@/lib/grading";
 import type { AnswerResponse, Question } from "@/lib/types";
 
 const apply = process.argv.includes("--apply");
 const verbose = process.argv.includes("--verbose");
+const onlyCorrect = process.argv.includes("--only-correct");
 // numeric-ийг аппын db.ts шиг тоо болгоно (эс бөгөөс оноо jsonb-д "2" гэх мэт текст болж бичигдэнэ).
 const sql = postgres(process.env.DATABASE_URL!, {
   max: 1,
@@ -28,10 +30,10 @@ type Q = Question & { grade: number; term: number; subject: string };
 const totals = new Map<string, { accepted: number; raised: number; corrected: number }>();
 
 await sql.begin(apply ? "read write" : "read only", async (tx) => {
-  // Багш оноо засах боломжтой, автомат шалгадаг асуултууд: сонгох эсвэл нүдтэй.
+  // Сонгох болон задгай асуултууд (задгайн нүд, бичвэр/код хариулт).
   const questions = await tx<Q[]>`
     select q.*, e.grade, e.term, e.subject from questions q join exams e on e.id = q.exam_id
-    where q.type = 'mcq' or exists (select 1 from jsonb_array_elements(q.rubric) r where r ? 'blank')
+    where q.type in ('mcq', 'open')
     order by e.grade, e.term, q.exam_id, q.section, q.position`;
 
   for (const q0 of questions) {
@@ -45,7 +47,7 @@ await sql.begin(apply ? "read write" : "read only", async (tx) => {
     // 1. Багшийн оноо өгсөн буруу хариултуудыг хүлээн зөвшөөрнө (хасахгүй, их оноог авна).
     let q: Question = q0;
     let accepted = 0;
-    for (const r of rows) {
+    for (const r of onlyCorrect ? [] : rows) {
       const l = learnAccepted(q, base(r), r.item_scores);
       const before = autoScore(q, base(r));
       // Мөр бүрээс зөвхөн өсөх нүдийг авна (өөр багш бага оноо өгсөн бол буулгахгүй).
